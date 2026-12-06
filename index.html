@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GolAoVivo — Placar ao vivo de futebol</title>
+<meta name="description" content="Placar ao vivo de futebol: Brasileirão, Libertadores, Champions, Premier League e mais. Resultados em tempo real, estatísticas, escalações e tabelas.">
+<meta name="author" content="Ryota O.">
+<meta name="theme-color" content="#0b3a29">
+<meta property="og:title" content="GolAoVivo — Placar ao vivo de futebol">
+<meta property="og:description" content="Resultados em tempo real, estatísticas, escalações e tabelas dos principais campeonatos.">
+<meta property="og:type" content="website">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://site.api.espn.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<!-- Google AdSense: não cole o script aqui. Coloque seu ID "ca-pub-..." em js/config.js e o site carrega sozinho. -->
+</head>
+<body>
+
+<header class="top">
+  <div class="top-in">
+    <a class="logo" href="#" aria-label="GolAoVivo, início">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="6" width="36" height="28" rx="6" fill="#d9f84a"/><rect x="6" y="10" width="28" height="20" rx="3" fill="#0b3a29"/><circle cx="20" cy="20" r="6" fill="none" stroke="#d9f84a" stroke-width="2"/><line x1="20" y1="10" x2="20" y2="30" stroke="#d9f84a" stroke-width="2"/></svg>
+      <span>Gol<b>AoVivo</b></span>
+    </a>
+    <nav class="nav" aria-label="Seções">
+      <a href="#" data-nav="jogos">Jogos</a>
+      <a href="#tabela/bra.1" data-nav="tabela">Tabelas</a>
+    </nav>
+    <label class="search">
+      <span class="sr">Buscar time</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <input id="q" type="search" placeholder="Buscar time" autocomplete="off">
+    </label>
+  </div>
+</header>
+
+<div class="ad ad-top" data-slot="topo"><span>Publicidade</span></div>
+
+<div class="wrap">
+  <aside class="side" aria-label="Campeonatos">
+    <h2 class="side-h">Campeonatos</h2>
+    <ul id="leagues" class="leagues"></ul>
+  </aside>
+
+  <main id="main">
+    <section id="v-jogos">
+      <div class="days scroll" id="days" role="tablist" aria-label="Escolher dia"></div>
+      <div class="bar">
+        <div class="filters" role="tablist" aria-label="Filtrar jogos">
+          <button data-f="todos" class="on">Todos</button>
+          <button data-f="vivo">Ao vivo <i id="liveCount"></i></button>
+          <button data-f="fim">Encerrados</button>
+          <button data-f="prox">Próximos</button>
+          <button data-f="fav">Favoritos</button>
+        </div>
+        <span class="upd" id="upd"></span>
+      </div>
+      <div id="list" class="list" aria-live="polite"></div>
+      <div class="ad ad-list" data-slot="lista"><span>Publicidade</span></div>
+    </section>
+
+    <section id="v-tabela" hidden>
+      <div class="tb-head">
+        <h1 id="tbTitle">Tabela</h1>
+        <label class="sel"><span class="sr">Campeonato</span><select id="tbSel"></select></label>
+      </div>
+      <div id="tbBody"></div>
+    </section>
+  </main>
+
+  <aside class="rail">
+    <div class="ad ad-box" data-slot="lateral"><span>Publicidade</span></div>
+    <div class="tip">
+      <h3>Dica</h3>
+      <p>Toque na estrela de um jogo ou campeonato para acompanhar em <b>Favoritos</b>. Quando sair gol, a linha do jogo pisca.</p>
+    </div>
+  </aside>
+</div>
+
+<div id="drawer" class="drawer" hidden>
+  <div class="drawer-bg" data-close></div>
+  <article class="panel" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <button class="x" data-close aria-label="Fechar">×</button>
+    <div id="mBody"></div>
+  </article>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="assertive"></div>
+
+<footer class="foot">
+  <div class="foot-in">
+    <div>
+      <b class="flogo">Gol<span>AoVivo</span></b>
+      <p>Placar ao vivo, estatísticas e tabelas de futebol.<br>Criado e mantido por <b>Ryota O.</b></p>
+    </div>
+    <nav aria-label="Institucional">
+      <a href="sobre.html">Sobre e contato</a>
+      <a href="privacidade.html">Política de privacidade</a>
+      <a href="termos.html">Termos de uso</a>
+    </nav>
+    <p class="small">© <span id="yr"></span> GolAoVivo · por Ryota O. Dados de partidas fornecidos pela ESPN. Não afiliado a clubes, ligas ou à ESPN.</p>
+  </div>
+</footer>
+
+<script src="js/config.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

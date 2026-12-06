@@ -1,0 +1,2 @@
+# Depois da aprovação no AdSense, troque pub-0000000000000000 pelo seu ID e apague esta linha de comentário.
+google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0
