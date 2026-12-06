@@ -1,0 +1,412 @@
+/* GolAoVivo — placar ao vivo · por Ryota O.
+   Dados: API pública da ESPN (site.api.espn.com), sem chave. */
+{
+const CFG = window.GAV_CONFIG;
+const API = "https://site.api.espn.com/apis/site/v2/sports/soccer";
+const API_ST = "https://site.api.espn.com/apis/v2/sports/soccer";
+const LG = {}; CFG.leagues.forEach(([c, n, p], i) => LG[c] = { code: c, name: n, country: p, order: i, logo: "" });
+
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const pad = n => String(n).padStart(2, "0");
+const ymd = d => d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate());
+const hm = d => pad(d.getHours()) + ":" + pad(d.getMinutes());
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem("gav_" + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("gav_" + k, JSON.stringify(v)); } catch {} }
+};
+
+const S = {
+  day: 0, filter: "todos", league: null, q: "",
+  data: {},            // code -> [eventos]
+  scores: {},          // id -> "h-a" (para detectar gol)
+  favM: new Set(store.get("favM", [])),
+  favL: new Set(store.get("favL", [])),
+  timer: null, fullAt: 0, openMatch: null, mTimer: null, base: ""
+};
+
+/* ---------- ícones ---------- */
+const IC = {
+  star: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8z"/></svg>',
+  starO: '<svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8z"/></svg>',
+  ball: '<svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#fff" stroke="#111" stroke-width="1.5"/><path d="M12 7l4 3-1.5 4.5h-5L8 10z" fill="#111"/></svg>',
+  yc: '<svg width="12" height="16" viewBox="0 0 12 16"><rect x="1" y="1" width="10" height="14" rx="1.5" fill="#f5c400"/></svg>',
+  rc: '<svg width="12" height="16" viewBox="0 0 12 16"><rect x="1" y="1" width="10" height="14" rx="1.5" fill="#e12b2b"/></svg>',
+  sub: '<svg width="16" height="16" viewBox="0 0 24 24"><path d="M7 4v12M3 12l4 4 4-4" stroke="#1fa35b" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M17 20V8M13 12l4-4 4 4" stroke="#e12b2b" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>'
+};
+const img = (src, alt = "") => src ? `<img src="${esc(src)}" alt="${esc(alt)}" loading="lazy" onerror="this.style.visibility='hidden'">` : `<img alt="" style="visibility:hidden">`;
+
+/* ---------- rede ---------- */
+async function getJSON(url) {
+  const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 12000);
+  try { const r = await fetch(url, { signal: ac.signal }); if (!r.ok) throw new Error(r.status); return await r.json(); }
+  finally { clearTimeout(t); }
+}
+const dayDate = off => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + off); return d; };
+
+function parseEv(e, code) {
+  const c = e.competitions?.[0] || {}; const st = e.status?.type || {};
+  const side = h => {
+    const x = (c.competitors || []).find(t => t.homeAway === h) || {}; const tm = x.team || {};
+    return {
+      id: tm.id, name: tm.displayName || tm.name || "?", short: tm.abbreviation || "", logo: tm.logo || tm.logos?.[0]?.href || "",
+      score: x.score ?? "", pen: x.shootoutScore, winner: !!x.winner,
+      red: (c.details || []).filter(d => d.redCard && d.team?.id === tm.id).length
+    };
+  };
+  return {
+    id: e.id, code, date: new Date(e.date), state: st.state, sname: st.name || "", clock: e.status?.displayClock || "",
+    detail: st.shortDetail || "", home: side("home"), away: side("away"), venue: c.venue?.fullName || ""
+  };
+}
+
+function statusLabel(m) {
+  const n = m.sname;
+  if (/POSTPONED/.test(n)) return ["Adiado", ""];
+  if (/CANCEL|ABANDON/.test(n)) return ["Canc.", ""];
+  if (/SUSPEND|DELAY/.test(n)) return ["Susp.", "live"];
+  if (m.state === "pre") return [hm(m.date), ""];
+  if (m.state === "in") {
+    if (/HALFTIME/.test(n)) return ["Int.", "live"];
+    if (/SHOOTOUT/.test(n)) return ["Pên.", "live"];
+    if (/END_OF_REGULATION|END_OF_EXTRATIME/.test(n)) return ["Interv.", "live"];
+    return [m.clock || "Ao vivo", "live"];
+  }
+  if (/PEN/.test(n)) return ["Fim pên.", ""];
+  if (/AET|EXTRA/.test(n)) return ["Fim prorr.", ""];
+  return ["Fim", ""];
+}
+
+/* ---------- carregar dia ---------- */
+async function loadDay(silent) {
+  const day = S.day, d = ymd(dayDate(day));
+  if (!silent) { $("#list").innerHTML = '<div class="skel"></div>'.repeat(6); }
+  const codes = Object.keys(LG);
+  const res = await Promise.allSettled(codes.map(c => getJSON(`${API}/${c}/scoreboard?dates=${d}`)));
+  if (day !== S.day) return; // usuário trocou de dia no meio
+  let ok = 0;
+  res.forEach((r, i) => {
+    const c = codes[i];
+    if (r.status !== "fulfilled") { if (!silent) S.data[c] = S.data[c] || []; return; }
+    ok++;
+    const L = r.value.leagues?.[0]; if (L?.logos?.[0]?.href) LG[c].logo = L.logos[0].href;
+    S.data[c] = (r.value.events || []).map(e => parseEv(e, c));
+  });
+  if (!ok) { showError(); return; }
+  S.fullAt = Date.now();
+  detectGoals(); render(); schedule();
+}
+
+async function refreshLive() {
+  if (document.hidden || S.day !== 0) return;
+  if (Date.now() - S.fullAt > 5 * 60e3) return loadDay(true);
+  const soon = Date.now() + 15 * 60e3;
+  const codes = Object.keys(S.data).filter(c => S.data[c].some(m => m.state === "in" || (m.state === "pre" && m.date.getTime() < soon)));
+  if (!codes.length) return;
+  const d = ymd(dayDate(0));
+  const res = await Promise.allSettled(codes.map(c => getJSON(`${API}/${c}/scoreboard?dates=${d}`)));
+  res.forEach((r, i) => { if (r.status === "fulfilled") S.data[codes[i]] = (r.value.events || []).map(e => parseEv(e, codes[i])); });
+  detectGoals(); render();
+}
+
+function schedule() {
+  clearInterval(S.timer);
+  if (S.day === 0) S.timer = setInterval(refreshLive, (CFG.refreshLive || 30) * 1000);
+}
+
+function detectGoals() {
+  const fresh = [];
+  for (const c in S.data) for (const m of S.data[c]) {
+    const k = m.home.score + "-" + m.away.score, old = S.scores[m.id];
+    if (old !== undefined && old !== k && m.state === "in") fresh.push(m);
+    S.scores[m.id] = k;
+  }
+  S.goals = new Set(fresh.map(m => m.id));
+  if (fresh.length) {
+    const m = fresh.find(x => S.favM.has(x.id) || S.favL.has(x.code)) || fresh[0];
+    toast(`GOL! ${esc(m.home.name)} <b>${esc(m.home.score)} x ${esc(m.away.score)}</b> ${esc(m.away.name)}`);
+  }
+}
+
+/* ---------- desenhar lista ---------- */
+function visible() {
+  const q = norm(S.q); const out = [];
+  for (const c of Object.keys(LG)) {
+    if (S.league && S.league !== c) continue;
+    let ev = (S.data[c] || []).filter(m => {
+      if (q && !norm(m.home.name + " " + m.away.name).includes(q)) return false;
+      if (S.filter === "vivo") return m.state === "in";
+      if (S.filter === "fim") return m.state === "post";
+      if (S.filter === "prox") return m.state === "pre";
+      if (S.filter === "fav") return S.favM.has(m.id) || S.favL.has(c);
+      return true;
+    }).sort((a, b) => a.date - b.date);
+    if (ev.length) out.push([c, ev]);
+  }
+  return out.sort((a, b) => (S.favL.has(b[0]) - S.favL.has(a[0])) || LG[a[0]].order - LG[b[0]].order);
+}
+
+function rowHTML(m) {
+  const [lab, cls] = statusLabel(m); const live = m.state === "in"; const done = m.state === "post";
+  const sc = t => (m.state === "pre" || /POSTPONED|CANCEL/.test(m.sname)) ? "" : esc(t.score);
+  const red = t => t.red ? '<i class="rc" title="Cartão vermelho"></i>'.repeat(Math.min(t.red, 3)) : "";
+  const fav = S.favM.has(m.id);
+  return `<div class="m${S.goals?.has(m.id) ? " gol" : ""}" data-id="${esc(m.id)}" data-code="${esc(m.code)}" role="link" tabindex="0" aria-label="${esc(m.home.name)} contra ${esc(m.away.name)}">
+    <button class="star${fav ? " on" : ""}" data-fm="${esc(m.id)}" aria-label="${fav ? "Remover dos" : "Adicionar aos"} favoritos" aria-pressed="${fav}">${fav ? IC.star : IC.starO}</button>
+    <div class="st ${cls}">${esc(lab)}</div>
+    <div class="tm">
+      <div class="row${done && m.home.winner ? " w" : ""}">${img(m.home.logo)}<span>${esc(m.home.name)}</span>${red(m.home)}</div>
+      <div class="row${done && m.away.winner ? " w" : ""}">${img(m.away.logo)}<span>${esc(m.away.name)}</span>${red(m.away)}</div>
+    </div>
+    <div class="sc${live ? " live" : ""}"><span>${sc(m.home)}</span><span>${sc(m.away)}</span></div>
+  </div>`;
+}
+
+function render() {
+  const groups = visible();
+  const live = Object.values(S.data).flat().filter(m => m.state === "in").length;
+  $("#liveCount").textContent = live || "";
+  renderLeagues();
+  if (!groups.length) {
+    const msg = { vivo: "Nenhum jogo ao vivo agora", fav: "Você ainda não tem favoritos neste dia", prox: "Nenhum jogo por começar", fim: "Nenhum jogo encerrado" }[S.filter] || (S.q ? "Nenhum time encontrado" : "Nenhum jogo neste dia");
+    const sub = S.filter === "fav" ? "Toque na estrela ao lado de um jogo ou campeonato." : "Tente outro dia ou outro campeonato.";
+    $("#list").innerHTML = `<div class="empty"><b>${msg}</b>${sub}</div>`;
+  } else {
+    $("#list").innerHTML = groups.map(([c, ev]) => {
+      const L = LG[c]; const fl = S.favL.has(c);
+      return `<section class="lg"><div class="lg-h">${img(L.logo)}<div class="t"><b>${esc(L.name)}</b><small>${esc(L.country)}</small></div>
+        <a href="#tabela/${esc(c)}">Tabela</a>
+        <button class="star${fl ? " on" : ""}" data-fl="${esc(c)}" aria-label="Favoritar campeonato" aria-pressed="${fl}">${fl ? IC.star : IC.starO}</button></div>
+        ${ev.map(rowHTML).join("")}</section>`;
+    }).join("");
+  }
+  const t = new Date();
+  $("#upd").textContent = S.day === 0 ? `Atualizado às ${hm(t)}${live ? ` · ao vivo a cada ${CFG.refreshLive}s` : ""}` : "";
+}
+
+function renderLeagues() {
+  const cnt = c => (S.data[c] || []).length, lv = c => (S.data[c] || []).filter(m => m.state === "in").length;
+  const all = Object.values(S.data).flat().length;
+  const items = [`<li><button data-lg="" class="${!S.league ? "on" : ""}"><img alt="" src="icon.svg"><span class="n">Todos os jogos<small>${all} jogos</small></span></button></li>`]
+    .concat(Object.values(LG).filter(L => cnt(L.code) || S.league === L.code).map(L => `<li><button data-lg="${esc(L.code)}" class="${S.league === L.code ? "on" : ""}">${img(L.logo)}<span class="n">${esc(L.name)}<small>${esc(L.country)} · ${cnt(L.code)} ${cnt(L.code) === 1 ? "jogo" : "jogos"}</small></span>${lv(L.code) ? `<span class="lc">${lv(L.code)}</span>` : ""}</button></li>`));
+  $("#leagues").innerHTML = items.join("");
+}
+
+function renderDays() {
+  const wd = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+  $("#days").innerHTML = [-3, -2, -1, 0, 1, 2, 3].map(o => {
+    const d = dayDate(o); const top = o === 0 ? "Hoje" : o === -1 ? "Ontem" : o === 1 ? "Amanhã" : wd[d.getDay()];
+    return `<button role="tab" data-day="${o}" class="${S.day === o ? "on" : ""}" aria-selected="${S.day === o}"><small>${top}</small><b>${pad(d.getDate())}/${pad(d.getMonth() + 1)}</b></button>`;
+  }).join("");
+}
+
+function showError() {
+  $("#list").innerHTML = `<div class="empty"><b>Não foi possível carregar os jogos</b>Verifique sua conexão.<br><br><button class="retry" style="padding:10px 18px;border-radius:10px;border:0;background:var(--pitch);color:#fff;font-weight:600">Tentar de novo</button></div>`;
+}
+
+/* ---------- jogo (painel) ---------- */
+async function openMatch(code, id) {
+  S.openMatch = { code, id };
+  $("#drawer").hidden = false; document.body.style.overflow = "hidden";
+  $("#mBody").innerHTML = '<div class="board" style="min-height:220px"></div><div class="pane"><div class="skel"></div><div class="skel"></div></div>';
+  await loadMatch(true);
+}
+async function loadMatch(first) {
+  const o = S.openMatch; if (!o) return;
+  let d;
+  try { d = await getJSON(`${API}/${o.code}/summary?event=${o.id}`); }
+  catch { if (first) $("#mBody").innerHTML = '<p class="note">Não foi possível abrir este jogo.</p>'; return; }
+  if (S.openMatch !== o) return;
+  const tab = $("#mBody .tabs .on")?.dataset.tab || "resumo";
+  $("#mBody").innerHTML = matchHTML(d, o.code);
+  showTab(tab);
+  clearTimeout(S.mTimer);
+  if (d.header?.competitions?.[0]?.status?.type?.state === "in") S.mTimer = setTimeout(loadMatch, (CFG.refreshLive || 30) * 1000);
+}
+function closeMatch() {
+  S.openMatch = null; clearTimeout(S.mTimer);
+  $("#drawer").hidden = true; document.body.style.overflow = "";
+}
+
+function matchHTML(d, code) {
+  const comp = d.header?.competitions?.[0] || {}; const st = comp.status?.type || {};
+  const cs = comp.competitors || [];
+  const H = cs.find(c => c.homeAway === "home") || {}, A = cs.find(c => c.homeAway === "away") || {};
+  const logo = c => c.team?.logos?.[0]?.href || c.team?.logo || "";
+  const m = { state: st.state, sname: st.name || "", clock: comp.status?.displayClock, date: new Date(comp.date) };
+  const [lab] = statusLabel(m);
+  const pre = st.state === "pre";
+  const dt = m.date.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" });
+  const pen = H.shootoutScore != null && A.shootoutScore != null ? `<div class="stt">Pênaltis: ${esc(H.shootoutScore)} x ${esc(A.shootoutScore)}</div>` : "";
+  const gi = d.gameInfo || {};
+  const info = [gi.venue?.fullName, gi.attendance ? `Público: ${Number(gi.attendance).toLocaleString("pt-BR")}` : "", gi.officials?.[0]?.displayName ? `Árbitro: ${gi.officials[0].displayName}` : ""].filter(Boolean).map(esc).join(" · ");
+  const ke = (d.keyEvents || []);
+  const goals = id => ke.filter(k => k.scoringPlay && k.team?.id === id).map(k => `${esc(k.participants?.[0]?.athlete?.displayName || "")} ${esc(k.clock?.displayValue || "")}${/own/i.test(k.type?.type || "") ? " (contra)" : /penalty/i.test(k.type?.type || "") ? " (pên.)" : ""}`);
+  const gh = goals(H.team?.id), ga = goals(A.team?.id); const rows = Math.max(gh.length, ga.length);
+  let sc = ""; for (let i = 0; i < rows; i++) sc += `<div>${gh[i] || ""}</div><div>${ga[i] || ""}</div>`;
+  const L = LG[code] || {};
+  return `<header class="board">
+      <div class="lgn">${img(L.logo)}${esc(L.name || "")}</div>
+      <div class="teams">
+        <div class="tm">${img(logo(H))}<span id="mTitle">${esc(H.team?.displayName)}</span></div>
+        <div><div class="big">${pre ? esc(hm(m.date)) : `${esc(H.score)}-${esc(A.score)}`}</div>
+          <div class="stt${st.state === "in" ? " live" : ""}">${pre ? esc(dt) : esc(st.state === "post" ? "Encerrado" + (lab !== "Fim" ? " · " + lab.replace("Fim ", "") : "") : lab)}</div>${pen}</div>
+        <div class="tm">${img(logo(A))}<span>${esc(A.team?.displayName)}</span></div>
+      </div>
+      ${sc ? `<div class="scorers">${sc}</div>` : ""}
+      ${info ? `<div class="info">${info}</div>` : ""}
+    </header>
+    <nav class="tabs" role="tablist">
+      <button data-tab="resumo" class="on">Resumo</button><button data-tab="stats">Estatísticas</button><button data-tab="escal">Escalações</button>
+    </nav>
+    <div class="pane" data-p="resumo">${timelineHTML(ke, H.team?.id)}</div>
+    <div class="pane" data-p="stats" hidden>${statsHTML(d.boxscore?.teams || [], H.team?.id)}</div>
+    <div class="pane" data-p="escal" hidden>${lineupHTML(d.rosters || [])}</div>`;
+}
+
+function timelineHTML(ke, homeId) {
+  const out = [];
+  for (const k of ke) {
+    const t = (k.type?.type || "") + " " + (k.type?.text || "");
+    const min = esc(k.clock?.displayValue || "");
+    if (/halftime/i.test(t)) { out.push('<div class="ev sep">Intervalo</div>'); continue; }
+    if (/end-regular|full.?time|^end /i.test(t)) { out.push('<div class="ev sep">Fim do tempo regulamentar</div>'); continue; }
+    let ic, main, sub = "";
+    const p0 = k.participants?.[0]?.athlete?.displayName || "", p1 = k.participants?.[1]?.athlete?.displayName || "";
+    if (k.scoringPlay) { ic = IC.ball; main = p0 || "Gol"; sub = /own/i.test(t) ? "Gol contra" : /penalty/i.test(t) ? "Pênalti" : (p1 ? "Assist.: " + p1 : ""); }
+    else if (/red/i.test(t)) { ic = IC.rc; main = p0; sub = "Cartão vermelho"; }
+    else if (/yellow/i.test(t)) { ic = IC.yc; main = p0; }
+    else if (/substitution/i.test(t)) { ic = IC.sub; main = p0; sub = p1 ? "Sai " + p1 : ""; }
+    else continue;
+    const body = `<span class="ic">${ic}</span>${esc(main)}${sub ? `<small>${esc(sub)}</small>` : ""}`;
+    const home = k.team?.id === homeId;
+    out.push(`<div class="ev"><div class="h">${home ? body : ""}</div><div class="min">${min}</div><div>${home ? "" : body}</div></div>`);
+  }
+  return out.length ? out.join("") : '<p class="note">Os lances aparecem aqui quando o jogo começar.</p>';
+}
+
+const STATS = [["possessionPct", "Posse de bola", "%"], ["totalShots", "Finalizações"], ["shotsOnTarget", "Chutes no gol"], ["wonCorners", "Escanteios"],
+  ["saves", "Defesas"], ["foulsCommitted", "Faltas"], ["offsides", "Impedimentos"], ["yellowCards", "Cartões amarelos"], ["redCards", "Cartões vermelhos"],
+  ["totalPasses", "Passes"], ["passPct", "Precisão dos passes", "%"], ["totalTackles", "Desarmes"], ["interceptions", "Interceptações"], ["totalClearance", "Cortes"]];
+function statsHTML(teams, homeId) {
+  if (teams.length < 2 || !teams[0].statistics?.length) return '<p class="note">As estatísticas aparecem quando o jogo começar.</p>';
+  const H = teams.find(t => t.team?.id === homeId) || teams[0], A = teams.find(t => t !== H);
+  const val = (t, k) => { const s = t.statistics.find(x => x.name === k); if (!s) return null; let v = parseFloat(s.displayValue); if (isNaN(v)) return null; if (/Pct$/.test(k) && k !== "possessionPct" && v <= 1) v = v * 100; return Math.round(v * 10) / 10; };
+  return STATS.map(([k, label, u = ""]) => {
+    const a = val(H, k), b = val(A, k); if (a == null || b == null) return "";
+    const tot = a + b || 1;
+    return `<div class="stat"><div class="l"><b>${a}${u}</b><span>${label}</span><b>${b}${u}</b></div>
+      <div class="bars"><div><i class="${a >= b ? "lead" : ""}" style="width:${(a / tot) * 100}%"></i></div><div><i class="${b >= a ? "lead" : ""}" style="width:${(b / tot) * 100}%"></i></div></div></div>`;
+  }).join("");
+}
+
+function lineupHTML(rs) {
+  if (!rs.length || !rs.some(r => r.roster?.length)) return '<p class="note">As escalações saem cerca de 1 hora antes do jogo.</p>';
+  const H = rs.find(r => r.homeAway === "home") || rs[0], A = rs.find(r => r !== H);
+  const li = p => `<li><span class="n">${esc(p.jersey || "")}</span><span class="nm">${esc(p.athlete?.displayName || "")}</span>${p.subbedOut ? '<span title="Substituído" style="color:#e12b2b">▼</span>' : ""}${p.subbedIn ? '<span title="Entrou" style="color:#1fa35b">▲</span>' : ""}<span class="p">${esc(p.position?.abbreviation || "")}</span></li>`;
+  const col = r => { if (!r) return "<div></div>"; const s = (r.roster || []).filter(p => p.starter), b = (r.roster || []).filter(p => !p.starter);
+    return `<div><h3>${esc(r.team?.displayName || "")}<span>${esc(r.formation || "")}</span></h3><ol>${s.map(li).join("")}</ol>${b.length ? `<div class="sub">Reservas</div><ol>${b.map(li).join("")}</ol>` : ""}</div>`; };
+  return `<div class="lu">${col(H)}${col(A)}</div>`;
+}
+function showTab(t) {
+  document.querySelectorAll("#mBody .tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
+  document.querySelectorAll("#mBody .pane").forEach(p => p.hidden = p.dataset.p !== t);
+}
+
+/* ---------- tabela de classificação ---------- */
+const NOTE_PT = [[/round of 16/i, "Oitavas de final"], [/knockout/i, "Mata-mata"], [/play.?off/i, "Playoff"], [/relegation/i, "Rebaixamento"], [/libertadores.*qualif|libertadores/i, "Libertadores"],
+  [/sudamericana/i, "Sul-Americana"], [/champions league/i, "Champions League"], [/europa league/i, "Europa League"], [/conference/i, "Conference League"], [/promotion/i, "Acesso"], [/qualif/i, "Classificação"]];
+const notePT = s => (NOTE_PT.find(([r]) => r.test(s)) || [0, s])[1];
+const okColor = c => { const m = /([0-9a-f]{6})/i.exec(c || ""); return m ? "#" + m[1] : ""; };
+
+async function loadTable(code) {
+  $("#tbSel").value = code; $("#tbTitle").textContent = LG[code]?.name || "Tabela";
+  document.title = `Tabela ${LG[code]?.name || ""} — GolAoVivo`;
+  $("#tbBody").innerHTML = '<div class="skel"></div>'.repeat(5);
+  let d;
+  try { d = await getJSON(`${API_ST}/${code}/standings`); } catch { $("#tbBody").innerHTML = '<div class="empty"><b>Tabela indisponível</b>Tente novamente em instantes.</div>'; return; }
+  const groups = (d.children?.length ? d.children : [d]).filter(g => g.standings?.entries?.length);
+  if (!groups.length) { $("#tbBody").innerHTML = '<div class="empty"><b>Este campeonato não tem tabela de pontos</b>Competições de mata-mata não têm classificação.</div>'; return; }
+  const stat = (e, n) => e.stats?.find(s => s.name === n)?.displayValue ?? "";
+  $("#tbBody").innerHTML = groups.map(g => {
+    const ents = [...g.standings.entries].sort((a, b) => (+stat(a, "rank") || 99) - (+stat(b, "rank") || 99));
+    const notes = new Map();
+    const rows = ents.map((e, i) => {
+      const col = okColor(e.note?.color); if (col && e.note?.description) notes.set(notePT(e.note.description), col);
+      return `<tr><td><span class="pos" style="${col ? `background:${col};color:#0b1a13` : ""}">${esc(stat(e, "rank") || i + 1)}</span></td>
+        <td><span class="tn">${img(e.team?.logos?.[0]?.href)}<span>${esc(e.team?.displayName)}</span></span></td>
+        <td>${esc(stat(e, "gamesPlayed"))}</td><td>${esc(stat(e, "wins"))}</td><td>${esc(stat(e, "ties"))}</td><td>${esc(stat(e, "losses"))}</td>
+        <td class="hide">${esc(stat(e, "pointsFor"))}</td><td class="hide">${esc(stat(e, "pointsAgainst"))}</td><td>${esc(stat(e, "pointDifferential"))}</td><td class="pts">${esc(stat(e, "points"))}</td></tr>`;
+    }).join("");
+    const leg = notes.size ? `<div class="legend">${[...notes].map(([n, c]) => `<span><i style="background:${c}"></i>${esc(n)}</span>`).join("")}</div>` : "";
+    return `<section class="grp">${groups.length > 1 && g.name ? `<h2>${esc(g.name)}</h2>` : ""}
+      <table class="tbl"><thead><tr><th>#</th><th>Time</th><th title="Jogos">J</th><th title="Vitórias">V</th><th title="Empates">E</th><th title="Derrotas">D</th><th class="hide" title="Gols pró">GP</th><th class="hide" title="Gols contra">GC</th><th title="Saldo de gols">SG</th><th title="Pontos">Pts</th></tr></thead><tbody>${rows}</tbody></table>${leg}</section>`;
+  }).join("");
+}
+
+/* ---------- rotas ---------- */
+function route() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  const [v, a, b] = h.split("/");
+  if (v === "jogo" && a && b) {
+    if ($("#v-jogos").hidden && $("#v-tabela").hidden) setView("jogos");
+    if (!S.openMatch || S.openMatch.id !== b) openMatch(a, b);
+    return;
+  }
+  closeMatch();
+  S.base = location.hash;
+  if (v === "tabela") { setView("tabela"); loadTable(LG[a] ? a : "bra.1"); }
+  else { setView("jogos"); document.title = "GolAoVivo — Placar ao vivo de futebol"; }
+}
+function setView(v) {
+  $("#v-jogos").hidden = v !== "jogos"; $("#v-tabela").hidden = v !== "tabela";
+  document.querySelectorAll("[data-nav]").forEach(a => a.classList.toggle("on", a.dataset.nav === v));
+}
+
+/* ---------- toast ---------- */
+let toastT;
+function toast(html) { const t = $("#toast"); t.innerHTML = html; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 5000); }
+
+/* ---------- anúncios (Google AdSense) ---------- */
+function initAds() {
+  const client = (CFG.adsenseClient || "").trim();
+  if (!client) { if (!CFG.showAdPlaceholders) document.querySelectorAll(".ad").forEach(a => a.style.display = "none"); return; }
+  const s = document.createElement("script"); s.async = true; s.crossOrigin = "anonymous";
+  s.src = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=" + encodeURIComponent(client);
+  document.head.appendChild(s);
+  document.querySelectorAll(".ad[data-slot]").forEach(box => {
+    const slot = CFG.adSlots?.[box.dataset.slot];
+    if (!slot) { box.style.display = "none"; return; }  // sem bloco: anúncios automáticos cuidam do resto
+    box.classList.add("filled");
+    box.insertAdjacentHTML("beforeend", `<ins class="adsbygoogle" style="display:block;width:100%" data-ad-client="${esc(client)}" data-ad-slot="${esc(slot)}" data-ad-format="auto" data-full-width-responsive="true"></ins>`);
+    try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch {}
+  });
+}
+
+/* ---------- eventos ---------- */
+document.addEventListener("click", e => {
+  const t = e.target;
+  const fm = t.closest("[data-fm]"); if (fm) { e.stopPropagation(); const id = fm.dataset.fm; S.favM.has(id) ? S.favM.delete(id) : S.favM.add(id); store.set("favM", [...S.favM]); render(); return; }
+  const fl = t.closest("[data-fl]"); if (fl) { const c = fl.dataset.fl; S.favL.has(c) ? S.favL.delete(c) : S.favL.add(c); store.set("favL", [...S.favL]); render(); return; }
+  const row = t.closest(".m[data-id]"); if (row) { location.hash = `jogo/${row.dataset.code}/${row.dataset.id}`; return; }
+  const day = t.closest("[data-day]"); if (day) { S.day = +day.dataset.day; S.goals = null; renderDays(); clearInterval(S.timer); loadDay(); return; }
+  const f = t.closest("[data-f]"); if (f) { S.filter = f.dataset.f; document.querySelectorAll("[data-f]").forEach(b => b.classList.toggle("on", b === f)); render(); return; }
+  const lg = t.closest("[data-lg]"); if (lg) { S.league = lg.dataset.lg || null; if (!$("#v-jogos").hidden) render(); else location.hash = ""; window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+  const tab = t.closest("[data-tab]"); if (tab) { showTab(tab.dataset.tab); return; }
+  if (t.closest("[data-close]")) { location.hash = S.base || ""; if (!S.base) closeMatch(); return; }
+  if (t.closest(".retry")) loadDay();
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && S.openMatch) { location.hash = S.base || ""; if (!S.base) closeMatch(); }
+  if (e.key === "Enter" && e.target.matches(".m[data-id]")) e.target.click();
+});
+$("#q").addEventListener("input", e => { S.q = e.target.value; if ($("#v-jogos").hidden) location.hash = ""; render(); });
+$("#tbSel").innerHTML = Object.values(LG).map(L => `<option value="${esc(L.code)}">${esc(L.name)}</option>`).join("");
+$("#tbSel").addEventListener("change", e => location.hash = "tabela/" + e.target.value);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && S.day === 0) refreshLive(); });
+window.addEventListener("hashchange", route);
+
+$("#yr").textContent = new Date().getFullYear();
+renderDays(); initAds(); route(); loadDay();
+}
