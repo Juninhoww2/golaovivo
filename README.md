@@ -24,7 +24,6 @@ Site estático (HTML + CSS + JavaScript puro). Não precisa de servidor, banco d
 5. Depois de 1 ou 2 minutos o site estará em `https://SEU-USUARIO.github.io/golaovivo/`
 
 Antes de divulgar, troque:
-- `contato@SEU-DOMINIO.com` em `sobre.html` e `privacidade.html`
 - `SEU-USUARIO` em `robots.txt` e `sitemap.xml`
 
 ## Ganhar dinheiro com anúncios (Google AdSense)
