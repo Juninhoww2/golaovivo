@@ -17,8 +17,9 @@ const store = {
   set(k, v) { try { localStorage.setItem("gav_" + k, JSON.stringify(v)); } catch {} }
 };
 
+const PAGE_LG = LG[document.body.dataset.league] ? document.body.dataset.league : null;
 const S = {
-  day: 0, filter: "todos", league: null, q: "",
+  day: 0, filter: "todos", league: PAGE_LG, q: "", loaded: "",
   data: {},            // code -> [eventos]
   scores: {},          // id -> "h-a" (para detectar gol)
   favM: new Set(store.get("favM", [])),
@@ -81,7 +82,15 @@ function statusLabel(m) {
 /* ---------- carregar dia ---------- */
 async function loadDay(silent) {
   const day = S.day, d = ymd(dayDate(day));
-  if (!silent) { $("#list").innerHTML = '<div class="skel"></div>'.repeat(6); }
+  if (!silent) {
+    const c = store.get("cache_" + d, null);
+    if (c && Date.now() - c.t < 6 * 3600e3) {
+      S.data = {};
+      for (const k in c.data) S.data[k] = c.data[k].map(m => ({ ...m, date: new Date(m.date) }));
+      for (const k in c.logos) if (LG[k]) LG[k].logo = c.logos[k];
+      render();
+    } else { S.data = {}; $("#list").innerHTML = '<div class="skel"></div>'.repeat(6); }
+  }
   const codes = Object.keys(LG);
   const res = await Promise.allSettled(codes.map(c => getJSON(`${API}/${c}/scoreboard?dates=${d}`)));
   if (day !== S.day) return; // usuário trocou de dia no meio
@@ -93,13 +102,21 @@ async function loadDay(silent) {
     const L = r.value.leagues?.[0]; if (L?.logos?.[0]?.href) LG[c].logo = L.logos[0].href;
     S.data[c] = (r.value.events || []).map(e => parseEv(e, c));
   });
-  if (!ok) { showError(); return; }
-  S.fullAt = Date.now();
+  if (!ok) { if (!Object.keys(S.data).length) showError(); return; }
+  S.fullAt = Date.now(); S.loaded = d;
+  saveCache(d);
   detectGoals(); render(); schedule();
+}
+
+function saveCache(d) {
+  const logos = {}; for (const k in LG) if (LG[k].logo) logos[k] = LG[k].logo;
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith("gav_cache_") && k !== "gav_cache_" + d) localStorage.removeItem(k); } } catch {}
+  store.set("cache_" + d, { t: Date.now(), data: S.data, logos });
 }
 
 async function refreshLive() {
   if (document.hidden || S.day !== 0) return;
+  if (S.loaded && S.loaded !== ymd(dayDate(0))) { renderDays(); return loadDay(); } // virou o dia
   if (Date.now() - S.fullAt > 5 * 60e3) return loadDay(true);
   const soon = Date.now() + 15 * 60e3;
   const codes = Object.keys(S.data).filter(c => S.data[c].some(m => m.state === "in" || (m.state === "pre" && m.date.getTime() < soon)));
@@ -107,7 +124,7 @@ async function refreshLive() {
   const d = ymd(dayDate(0));
   const res = await Promise.allSettled(codes.map(c => getJSON(`${API}/${c}/scoreboard?dates=${d}`)));
   res.forEach((r, i) => { if (r.status === "fulfilled") S.data[codes[i]] = (r.value.events || []).map(e => parseEv(e, codes[i])); });
-  detectGoals(); render();
+  detectGoals(); render(); saveCache(d);
 }
 
 function schedule() {
@@ -124,9 +141,34 @@ function detectGoals() {
   }
   S.goals = new Set(fresh.map(m => m.id));
   if (fresh.length) {
-    const m = fresh.find(x => S.favM.has(x.id) || S.favL.has(x.code)) || fresh[0];
+    const favs = fresh.filter(x => S.favM.has(x.id) || S.favL.has(x.code));
+    const m = favs[0] || fresh[0];
     toast(`GOL! ${esc(m.home.name)} <b>${esc(m.home.score)} x ${esc(m.away.score)}</b> ${esc(m.away.name)}`);
+    favs.forEach(notify);
   }
+}
+
+/* ---------- notificações de gol ---------- */
+const canNotify = () => "Notification" in window && Notification.permission === "granted" && store.get("notify", false);
+async function notify(m) {
+  if (!canNotify()) return;
+  const title = `GOL! ${m.home.name} ${m.home.score} x ${m.away.score} ${m.away.name}`;
+  const opt = { body: `${LG[m.code]?.name || ""} · ${m.clock}`, icon: "img/icon-192.png", badge: "img/icon-192.png", tag: "gol-" + m.id, data: { url: location.pathname + "#jogo/" + m.code + "/" + m.id } };
+  try { const reg = await navigator.serviceWorker?.getRegistration(); if (reg) return reg.showNotification(title, opt); new Notification(title, opt); } catch {}
+}
+function paintAlert() {
+  const box = $("#alertBox"); if (!box) return;
+  if (!("Notification" in window)) { box.hidden = true; return; }
+  const on = canNotify(); box.classList.toggle("on", on);
+  $("#alertBtn").textContent = on ? "Avisos ativados" : Notification.permission === "denied" ? "Bloqueado no navegador" : "Ativar avisos";
+}
+async function toggleAlert() {
+  if (canNotify()) { store.set("notify", false); paintAlert(); toast("Avisos de gol desativados"); return; }
+  let p = Notification.permission;
+  if (p === "default") { try { p = await Notification.requestPermission(); } catch { p = "denied"; } }
+  if (p === "granted") { store.set("notify", true); toast("Pronto! Avisaremos os gols dos seus <b>favoritos</b>"); if (!S.favM.size && !S.favL.size) setTimeout(() => toast("Agora toque na <b>estrela</b> dos jogos que quer acompanhar"), 3500); }
+  else toast("As notificações estão bloqueadas nas configurações do navegador");
+  paintAlert();
 }
 
 /* ---------- desenhar lista ---------- */
@@ -257,15 +299,24 @@ function matchHTML(d, code) {
       ${sc ? `<div class="scorers">${sc}</div>` : ""}
       ${info ? `<div class="info">${info}</div>` : ""}
     </header>
+    ${shareHTML(H, A, code, comp, pre)}
     <nav class="tabs" role="tablist">
       <button data-tab="resumo" class="on">Resumo</button><button data-tab="stats">Estatísticas</button><button data-tab="escal">Escalações</button>
     </nav>
-    <div class="pane" data-p="resumo">${timelineHTML(ke, H.team?.id)}</div>
+    <div class="pane" data-p="resumo">${timelineHTML(ke, H.team?.id, st.state)}</div>
     <div class="pane" data-p="stats" hidden>${statsHTML(d.boxscore?.teams || [], H.team?.id)}</div>
     <div class="pane" data-p="escal" hidden>${lineupHTML(d.rosters || [])}</div>`;
 }
 
-function timelineHTML(ke, homeId) {
+function shareHTML(H, A, code, comp, pre) {
+  const url = location.origin + location.pathname + "#jogo/" + code + "/" + (S.openMatch?.id || "");
+  const txt = pre ? `${H.team?.displayName} x ${A.team?.displayName} — acompanhe ao vivo no GolAoVivo:` : `${H.team?.displayName} ${H.score} x ${A.score} ${A.team?.displayName} — acompanhe no GolAoVivo:`;
+  const wa = "https://wa.me/?text=" + encodeURIComponent(txt + " " + url);
+  return `<div class="share"><a href="${esc(wa)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4a.5.5 0 0 0 0-.4l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.2c0-.1-.2-.2-.5-.3z"/></svg>Enviar no WhatsApp</a>
+    <button class="copy" data-url="${esc(url)}"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>Copiar link</button></div>`;
+}
+
+function timelineHTML(ke, homeId, state) {
   const out = [];
   for (const k of ke) {
     const t = (k.type?.type || "") + " " + (k.type?.text || "");
@@ -283,7 +334,7 @@ function timelineHTML(ke, homeId) {
     const home = k.team?.id === homeId;
     out.push(`<div class="ev"><div class="h">${home ? body : ""}</div><div class="min">${min}</div><div>${home ? "" : body}</div></div>`);
   }
-  return out.length ? out.join("") : '<p class="note">Os lances aparecem aqui quando o jogo começar.</p>';
+  return out.length ? out.join("") : `<p class="note">${state === "pre" ? "Os lances aparecem aqui quando o jogo começar." : "Nenhum lance importante até agora."}</p>`;
 }
 
 const STATS = [["possessionPct", "Posse de bola", "%"], ["totalShots", "Finalizações"], ["shotsOnTarget", "Chutes no gol"], ["wonCorners", "Escanteios"],
@@ -356,8 +407,8 @@ function route() {
   }
   closeMatch();
   S.base = location.hash;
-  if (v === "tabela") { setView("tabela"); loadTable(LG[a] ? a : "bra.1"); }
-  else { setView("jogos"); document.title = "GolAoVivo — Placar ao vivo de futebol"; }
+  if (v === "tabela") { setView("tabela"); loadTable(LG[a] ? a : (PAGE_LG || "bra.1")); }
+  else { setView("jogos"); document.title = BASE_TITLE; }
 }
 function setView(v) {
   $("#v-jogos").hidden = v !== "jogos"; $("#v-tabela").hidden = v !== "tabela";
@@ -396,6 +447,9 @@ document.addEventListener("click", e => {
   const tab = t.closest("[data-tab]"); if (tab) { showTab(tab.dataset.tab); return; }
   if (t.closest("[data-close]")) { location.hash = S.base || ""; if (!S.base) closeMatch(); return; }
   if (t.closest(".retry")) loadDay();
+  const cp = t.closest(".copy"); if (cp) { navigator.clipboard?.writeText(cp.dataset.url).then(() => toast("Link copiado"), () => toast("Não deu para copiar")); return; }
+  if (t.closest("#alertBtn")) { toggleAlert(); return; }
+  if (t.closest("#install") && S.installEvt) { S.installEvt.prompt(); S.installEvt.userChoice.finally(() => { S.installEvt = null; $("#install").hidden = true; }); return; }
 });
 document.addEventListener("keydown", e => {
   if (e.key === "Escape" && S.openMatch) { location.hash = S.base || ""; if (!S.base) closeMatch(); }
@@ -407,6 +461,11 @@ $("#tbSel").addEventListener("change", e => location.hash = "tabela/" + e.target
 document.addEventListener("visibilitychange", () => { if (!document.hidden && S.day === 0) refreshLive(); });
 window.addEventListener("hashchange", route);
 
+const BASE_TITLE = document.title;
+document.querySelector('[data-nav="tabela"]').setAttribute("href", "#tabela/" + (PAGE_LG || "bra.1"));
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); S.installEvt = e; $("#install").hidden = false; });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+paintAlert();
 $("#yr").textContent = new Date().getFullYear();
 renderDays(); initAds(); route(); loadDay();
 }

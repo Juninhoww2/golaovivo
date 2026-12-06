@@ -113,7 +113,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 /* ---------- tabela ---------- */
 .tb-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
-.tb-head h1{font:700 clamp(26px,4vw,38px)/1.05 "Barlow Condensed",sans-serif;margin:0;flex:1}
+.tb-head h2{font:700 clamp(26px,4vw,38px)/1.05 "Barlow Condensed",sans-serif;margin:0;flex:1}
 .sel select{font-size:16px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
 .grp{background:var(--card);border-radius:12px;border:1px solid var(--line);margin-bottom:14px;overflow:hidden}
 .grp h2{font-size:15px;margin:0;padding:10px 14px;background:var(--card2);border-bottom:1px solid var(--line)}
@@ -129,7 +129,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .tbl td.pts{font-weight:700}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;padding:10px 14px;font-size:12px;color:var(--mut);border-top:1px solid var(--line)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-@media(max-width:600px){.tbl .hide{display:none}.tbl td,.tbl th{padding-inline:4px}.tb-head h1{flex-basis:100%}.sel,.sel select{width:100%}}
+@media(max-width:600px){.tbl .hide{display:none}.tbl td,.tbl th{padding-inline:4px}.tb-head h2{flex-basis:100%}.sel,.sel select{width:100%}}
 
 /* ---------- painel do jogo ---------- */
 .drawer{position:fixed;inset:0;z-index:40}
@@ -187,7 +187,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 /* ---------- rodapé ---------- */
 .foot{background:var(--pitch);color:#cfe3d8;margin-top:20px}
-.foot-in{max-width:1240px;margin:0 auto;padding:28px max(3vw,14px);display:grid;grid-template-columns:1fr auto;gap:14px 30px}
+.foot-in{max-width:1240px;margin:0 auto;padding:28px max(3vw,14px);display:grid;grid-template-columns:1fr auto auto;gap:14px 40px}
 .flogo{font:700 24px/1 "Barlow Condensed",sans-serif;color:#fff}.flogo span{color:var(--led)}
 .foot p{margin:6px 0 0;font-size:14px}
 .foot nav{display:grid;gap:6px;align-content:start}
@@ -201,9 +201,31 @@ button{font:inherit;color:inherit;cursor:pointer}
 .doc p,.doc li{font-size:16px;line-height:1.65}
 .doc .upd2{color:var(--mut);font-size:13px}
 
+/* ---------- v2: título, instalar, avisos, texto, compartilhar ---------- */
+.h1{font:700 22px/1.1 "Barlow Condensed",sans-serif;margin:2px 0 10px;letter-spacing:.2px}
+.install{flex:none;border:0;background:var(--led);color:#0b1a13;font-weight:700;border-radius:10px;padding:0 14px;height:40px}
+.alert-box{display:flex;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0}
+.alert-box b{font-size:15px}.alert-box p{margin:2px 0 0;color:var(--mut);font-size:13px}
+.alert-box button{flex:none;border:0;border-radius:10px;padding:10px 16px;min-height:44px;font-weight:700;background:var(--pitch);color:#fff}
+.alert-box.on button{background:var(--card2);color:var(--mut)}
+.seo{margin-top:22px;color:var(--mut);font-size:14px;line-height:1.65}
+.seo h2{font-size:16px;color:var(--ink);margin:18px 0 6px}
+.seo p{margin:0 0 10px;max-width:70ch}
+.seo a{color:var(--hi);font-weight:600}
+.seo details{border-top:1px solid var(--line);padding:10px 0}
+.seo summary{cursor:pointer;color:var(--ink);font-weight:600}
+.seo details p{margin:6px 0 0}
+.foot-lg{display:grid;grid-template-columns:repeat(2,auto);gap:6px 20px;align-content:start}
+.share{display:flex;gap:8px;padding:12px 14px 0;flex-wrap:wrap}
+.share a,.share button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:20px;padding:8px 14px;min-height:40px;font-weight:600;font-size:14px;text-decoration:none}
+.share a{background:#1fa855;border-color:#1fa855;color:#fff}
+.share svg{width:18px;height:18px}
+
 /* ---------- responsivo ---------- */
 @media(max-width:1100px){.wrap{grid-template-columns:210px minmax(0,1fr)}.rail{display:none}}
 @media(max-width:780px){
+  .install{padding:0 10px;font-size:13px}
+  .foot-lg{grid-template-columns:1fr 1fr}
   .wrap{grid-template-columns:minmax(0,1fr);gap:10px;padding-top:10px}
   .side{position:static}
   .side-h{display:none}

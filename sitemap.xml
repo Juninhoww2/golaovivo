@@ -1,7 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://SEU-USUARIO.github.io/golaovivo/</loc><changefreq>always</changefreq><priority>1.0</priority></url>
-  <url><loc>https://SEU-USUARIO.github.io/golaovivo/sobre.html</loc></url>
-  <url><loc>https://SEU-USUARIO.github.io/golaovivo/privacidade.html</loc></url>
-  <url><loc>https://SEU-USUARIO.github.io/golaovivo/termos.html</loc></url>
+  <url><loc>https://juninhoww2.github.io/golaovivo/</loc><lastmod>2026-12-06</lastmod><changefreq>always</changefreq><priority>1.0</priority></url>
+  <url><loc>https://juninhoww2.github.io/golaovivo/brasileirao-serie-a.html</loc><lastmod>2026-12-06</lastmod><changefreq>always</changefreq><priority>0.9</priority></url>
+  <url><loc>https://juninhoww2.github.io/golaovivo/brasileirao-serie-b.html</loc><lastmod>2026-12-06</lastmod><changefreq>always</changefreq><priority>0.9</priority></url>
+  <url><loc>https://juninhoww2.github.io/golaovivo/copa-do-brasil.html</loc><lastmod>2026-12-06</lastmod><changefreq>always</changefreq><priority>0.9</priority></url>
+  <url><loc>https://juninhoww2.github.io/golaovivo/libertadores.html</loc><lastmod>2026-12-06</lastmod><changefreq>always</changefreq><priority>0.9</priority></url>
+  <url><loc>https://juninhoww2.github.io/golaovivo/sul-americana.html</loc><lastmod>2026-12-06</lastmod><changefreq>always</changefreq><priority>0.9</priority></url>
+  <url><loc>https://juninhoww2.github.io/golaovivo/champions-league.html</loc><lastmod>2026-12-06</lastmod><changefreq>always</changefreq><priority>0.9</priority></url>
+  <url><loc>https://juninhoww2.github.io/golaovivo/premier-league.html</loc><lastmod>2026-12-06</lastmod><changefreq>always</changefreq><priority>0.9</priority></url>
+  <url><loc>https://juninhoww2.github.io/golaovivo/la-liga.html</loc><lastmod>2026-12-06</lastmod><changefreq>always</changefreq><priority>0.9</priority></url>
+  <url><loc>https://juninhoww2.github.io/golaovivo/serie-a-italiana.html</loc><lastmod>2026-12-06</lastmod><changefreq>always</changefreq><priority>0.9</priority></url>
+  <url><loc>https://juninhoww2.github.io/golaovivo/bundesliga.html</loc><lastmod>2026-12-06</lastmod><changefreq>always</changefreq><priority>0.9</priority></url>
+  <url><loc>https://juninhoww2.github.io/golaovivo/ligue-1.html</loc><lastmod>2026-12-06</lastmod><changefreq>always</changefreq><priority>0.9</priority></url>
+  <url><loc>https://juninhoww2.github.io/golaovivo/sobre.html</loc><lastmod>2026-12-06</lastmod><changefreq>monthly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://juninhoww2.github.io/golaovivo/privacidade.html</loc><lastmod>2026-12-06</lastmod><changefreq>monthly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://juninhoww2.github.io/golaovivo/termos.html</loc><lastmod>2026-12-06</lastmod><changefreq>monthly</changefreq><priority>0.3</priority></url>
 </urlset>

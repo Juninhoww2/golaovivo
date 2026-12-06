@@ -40,6 +40,17 @@ Antes de divulgar, troque:
 
 Para ver onde os anúncios vão aparecer antes da aprovação, mude `showAdPlaceholders` para `true` em `js/config.js`.
 
+## Páginas por campeonato (Google)
+
+As páginas `brasileirao-serie-a.html`, `libertadores.html` etc. são geradas a partir do `index.html`.
+Se mudar o `index.html`, rode `python3 tools/gerar_paginas.py` para atualizar todas.
+Quando tiver domínio próprio, troque o `BASE` no começo desse arquivo e rode de novo.
+
+## App instalável
+
+O site funciona como app (PWA): no Android aparece o botão "Instalar app"; no iPhone, Safari → Compartilhar → Adicionar à Tela de Início.
+Sempre que publicar mudanças, aumente a versão em `sw.js` (`gav-v2` → `gav-v3`) para os celulares pegarem a versão nova.
+
 ## Dados
 
 Os placares vêm da API pública da ESPN (`site.api.espn.com`). Ela é gratuita e não precisa de chave, mas não é um serviço oficial com garantia: a ESPN pode mudar ou limitar o acesso. Se o site crescer muito, vale trocar por uma API paga (ex.: API-Football).

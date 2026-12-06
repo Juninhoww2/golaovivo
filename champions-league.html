@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Champions League ao vivo: placar, jogos e tabela — GolAoVivo</title>
+<meta name="description" content="Placar ao vivo do Champions League: resultados em tempo real, gols, estatísticas, escalações e tabela de classificação atualizada.">
+<meta name="author" content="Ryota O.">
+<meta name="theme-color" content="#0b3a29">
+<meta property="og:title" content="Champions League ao vivo: placar, jogos e tabela — GolAoVivo">
+<meta property="og:description" content="Placar ao vivo do Champions League: resultados em tempo real, gols, estatísticas, escalações e tabela de classificação atualizada.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://juninhoww2.github.io/golaovivo/champions-league.html">
+<meta property="og:image" content="https://juninhoww2.github.io/golaovivo/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:site_name" content="GolAoVivo">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://juninhoww2.github.io/golaovivo/champions-league.html">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://site.api.espn.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<!-- Google AdSense: não cole o script aqui. Coloque seu ID "ca-pub-..." em js/config.js e o site carrega sozinho. -->
+</head>
+<body data-league="uefa.champions">
+
+<header class="top">
+  <div class="top-in">
+    <a class="logo" href="./" aria-label="GolAoVivo, início">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="6" width="36" height="28" rx="6" fill="#d9f84a"/><rect x="6" y="10" width="28" height="20" rx="3" fill="#0b3a29"/><circle cx="20" cy="20" r="6" fill="none" stroke="#d9f84a" stroke-width="2"/><line x1="20" y1="10" x2="20" y2="30" stroke="#d9f84a" stroke-width="2"/></svg>
+      <span>Gol<b>AoVivo</b></span>
+    </a>
+    <nav class="nav" aria-label="Seções">
+      <a href="./#" data-nav="jogos">Jogos</a>
+      <a href="#tabela/bra.1" data-nav="tabela">Tabelas</a>
+    </nav>
+    <label class="search">
+      <span class="sr">Buscar time</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <input id="q" type="search" placeholder="Buscar time" autocomplete="off">
+    </label>
+    <button id="install" class="install" hidden>Instalar app</button>
+  </div>
+</header>
+
+<div class="ad ad-top" data-slot="topo"><span>Publicidade</span></div>
+
+<div class="wrap">
+  <aside class="side" aria-label="Campeonatos">
+    <h2 class="side-h">Campeonatos</h2>
+    <ul id="leagues" class="leagues"></ul>
+  </aside>
+
+  <main id="main">
+    <section id="v-jogos">
+      <h1 class="h1">Champions League ao vivo</h1>
+      <div class="days scroll" id="days" role="tablist" aria-label="Escolher dia"></div>
+      <div class="bar">
+        <div class="filters" role="tablist" aria-label="Filtrar jogos">
+          <button data-f="todos" class="on">Todos</button>
+          <button data-f="vivo">Ao vivo <i id="liveCount"></i></button>
+          <button data-f="fim">Encerrados</button>
+          <button data-f="prox">Próximos</button>
+          <button data-f="fav">Favoritos</button>
+        </div>
+        <span class="upd" id="upd"></span>
+      </div>
+      <div id="list" class="list" aria-live="polite"></div>
+      <div class="ad ad-list" data-slot="lista"><span>Publicidade</span></div>
+      <div class="alert-box" id="alertBox">
+        <div><b>Aviso de gol</b><p>Receba um alerta quando sair gol nos jogos e campeonatos que você favoritou, enquanto o GolAoVivo estiver aberto.</p></div>
+        <button id="alertBtn">Ativar avisos</button>
+      </div>
+      <!--SEO-->
+      <section class="seo">
+        <h2>Placar do Champions League ao vivo</h2>
+        <p>Acompanhe aqui os jogos do Champions League, a principal competição de clubes da Europa. O placar se atualiza sozinho a cada 30 segundos durante as partidas e a linha do jogo pisca quando sai gol.</p>
+        <p>Toque em uma partida para ver gols, cartões, substituições, estatísticas e escalações. A <a href="#tabela/uefa.champions">tabela de classificação do Champions League</a> mostra a posição de cada time.</p>
+        <h2>Perguntas frequentes</h2>
+        <details><summary>Quando joga o meu time no Champions League?</summary><p>Use os dias no topo da página para ver os jogos de ontem, de hoje e dos próximos dias, com o horário de Brasília (ou do seu celular).</p></details>
+        <details><summary>Onde vejo a tabela do Champions League?</summary><p>Toque em Tabelas no topo ou no link Tabela ao lado do nome do campeonato.</p></details>
+        <p>Outros campeonatos: <a href="brasileirao-serie-a.html">Brasileirão Série A</a>, <a href="brasileirao-serie-b.html">Brasileirão Série B</a>, <a href="copa-do-brasil.html">Copa do Brasil</a>, <a href="libertadores.html">Libertadores</a>, <a href="sul-americana.html">Sul-Americana</a>, <a href="premier-league.html">Premier League</a>, <a href="la-liga.html">La Liga</a>, <a href="serie-a-italiana.html">Serie A italiana</a>, <a href="bundesliga.html">Bundesliga</a>, <a href="ligue-1.html">Ligue 1</a>.</p>
+      </section>
+      <!--/SEO-->
+    </section>
+
+    <section id="v-tabela" hidden>
+      <div class="tb-head">
+        <h2 id="tbTitle">Tabela</h2>
+        <label class="sel"><span class="sr">Campeonato</span><select id="tbSel"></select></label>
+      </div>
+      <div id="tbBody"></div>
+    </section>
+  </main>
+
+  <aside class="rail">
+    <div class="ad ad-box" data-slot="lateral"><span>Publicidade</span></div>
+    <div class="tip">
+      <h3>Dica</h3>
+      <p>Toque na estrela de um jogo ou campeonato para acompanhar em <b>Favoritos</b>. Quando sair gol, a linha do jogo pisca.</p>
+    </div>
+  </aside>
+</div>
+
+<div id="drawer" class="drawer" hidden>
+  <div class="drawer-bg" data-close></div>
+  <article class="panel" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <button class="x" data-close aria-label="Fechar">×</button>
+    <div id="mBody"></div>
+  </article>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="assertive"></div>
+
+<footer class="foot">
+  <div class="foot-in">
+    <div>
+      <b class="flogo">Gol<span>AoVivo</span></b>
+      <p>Placar ao vivo, estatísticas e tabelas de futebol.<br>Criado e mantido por <b>Ryota O.</b></p>
+    </div>
+    <nav aria-label="Campeonatos" class="foot-lg"><!--FOOTLINKS--><a href="brasileirao-serie-a.html">Brasileirão Série A</a><a href="brasileirao-serie-b.html">Brasileirão Série B</a><a href="copa-do-brasil.html">Copa do Brasil</a><a href="libertadores.html">Libertadores</a><a href="sul-americana.html">Sul-Americana</a><a href="champions-league.html">Champions League</a><a href="premier-league.html">Premier League</a><a href="la-liga.html">La Liga</a><a href="serie-a-italiana.html">Serie A italiana</a><a href="bundesliga.html">Bundesliga</a><a href="ligue-1.html">Ligue 1</a><!--/FOOTLINKS--></nav>
+    <nav aria-label="Institucional">
+      <a href="sobre.html">Sobre e contato</a>
+      <a href="privacidade.html">Política de privacidade</a>
+      <a href="termos.html">Termos de uso</a>
+    </nav>
+    <p class="small">© <span id="yr"></span> GolAoVivo · por Ryota O. Dados de partidas fornecidos pela ESPN. Não afiliado a clubes, ligas ou à ESPN.</p>
+  </div>
+</footer>
+
+<script src="js/config.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
