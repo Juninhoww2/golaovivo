@@ -21,8 +21,13 @@ window.GAV_CONFIG = {
   adSlots: {
     topo: "",      // faixa no topo
     lateral: "",   // quadrado na coluna da direita (desktop)
-    lista: ""      // anúncio no meio da lista de jogos
+    lista: "",     // anúncio no meio da lista de jogos
+    noticias: ""   // anúncio no fim da página de notícias
   },
+
+  // NOTÍCIAS (ESPN Brasil, em português)
+  // Campeonatos que entram em "Todas as notícias" (códigos da lista abaixo).
+  newsLeagues: ["bra.1", "bra.copa_do_brazil", "conmebol.libertadores", "uefa.champions", "eng.1", "esp.1", "ita.1"],
 
   // De quanto em quanto tempo atualizar jogos ao vivo (segundos)
   refreshLive: 30,

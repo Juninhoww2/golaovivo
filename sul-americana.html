@@ -39,6 +39,7 @@
     <nav class="nav" aria-label="Seções">
       <a href="./#" data-nav="jogos">Jogos</a>
       <a href="#tabela/bra.1" data-nav="tabela">Tabelas</a>
+      <a href="#noticias" data-nav="noticias">Notícias</a>
     </nav>
     <label class="search">
       <span class="sr">Buscar time</span>
@@ -73,6 +74,10 @@
       </div>
       <div id="list" class="list" aria-live="polite"></div>
       <div class="ad ad-list" data-slot="lista"><span>Publicidade</span></div>
+      <section class="news-mini" id="newsMini" hidden>
+        <div class="nwm-h"><h2>Últimas notícias</h2><a class="all" href="#noticias">Ver todas</a></div>
+        <div id="newsMiniList"></div>
+      </section>
       <div class="alert-box" id="alertBox">
         <div><b>Aviso de gol</b><p>Receba um alerta quando sair gol nos jogos e campeonatos que você favoritou, enquanto o GolAoVivo estiver aberto.</p></div>
         <button id="alertBtn">Ativar avisos</button>
@@ -88,6 +93,15 @@
         <p>Outros campeonatos: <a href="brasileirao-serie-a.html">Brasileirão Série A</a>, <a href="brasileirao-serie-b.html">Brasileirão Série B</a>, <a href="copa-do-brasil.html">Copa do Brasil</a>, <a href="libertadores.html">Libertadores</a>, <a href="champions-league.html">Champions League</a>, <a href="premier-league.html">Premier League</a>, <a href="la-liga.html">La Liga</a>, <a href="serie-a-italiana.html">Serie A italiana</a>, <a href="bundesliga.html">Bundesliga</a>, <a href="ligue-1.html">Ligue 1</a>.</p>
       </section>
       <!--/SEO-->
+    </section>
+
+    <section id="v-noticias" hidden>
+      <div class="tb-head">
+        <h2 id="nwTitle">Notícias de futebol</h2>
+        <label class="sel"><span class="sr">Campeonato</span><select id="nwSel"></select></label>
+      </div>
+      <div id="nwBody"></div>
+      <div class="ad ad-list" data-slot="noticias"><span>Publicidade</span></div>
     </section>
 
     <section id="v-tabela" hidden>
@@ -126,6 +140,7 @@
     </div>
     <nav aria-label="Campeonatos" class="foot-lg"><!--FOOTLINKS--><a href="brasileirao-serie-a.html">Brasileirão Série A</a><a href="brasileirao-serie-b.html">Brasileirão Série B</a><a href="copa-do-brasil.html">Copa do Brasil</a><a href="libertadores.html">Libertadores</a><a href="sul-americana.html">Sul-Americana</a><a href="champions-league.html">Champions League</a><a href="premier-league.html">Premier League</a><a href="la-liga.html">La Liga</a><a href="serie-a-italiana.html">Serie A italiana</a><a href="bundesliga.html">Bundesliga</a><a href="ligue-1.html">Ligue 1</a><!--/FOOTLINKS--></nav>
     <nav aria-label="Institucional">
+      <a href="./#noticias">Notícias</a>
       <a href="sobre.html">Sobre e contato</a>
       <a href="privacidade.html">Política de privacidade</a>
       <a href="termos.html">Termos de uso</a>

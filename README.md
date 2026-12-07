@@ -8,7 +8,7 @@ Site estático (HTML + CSS + JavaScript puro). Não precisa de servidor, banco d
 
 | Arquivo | Para que serve |
 |---|---|
-| `index.html` | Página principal (jogos, painel do jogo, tabelas) |
+| `index.html` | Página principal (jogos, painel do jogo, tabelas, notícias) |
 | `js/config.js` | **O único arquivo que você precisa editar**: AdSense, campeonatos, tempo de atualização |
 | `js/app.js` | Lógica do site |
 | `css/style.css` | Visual |
@@ -48,11 +48,16 @@ Quando tiver domínio próprio, troque o `BASE` no começo desse arquivo e rode 
 ## App instalável
 
 O site funciona como app (PWA): no Android aparece o botão "Instalar app"; no iPhone, Safari → Compartilhar → Adicionar à Tela de Início.
-Sempre que publicar mudanças, aumente a versão em `sw.js` (`gav-v2` → `gav-v3`) para os celulares pegarem a versão nova.
+Sempre que publicar mudanças, aumente a versão em `sw.js` (ex.: `gav-v3` → `gav-v4`) para os celulares pegarem a versão nova.
 
 ## Dados
 
 Os placares vêm da API pública da ESPN (`site.api.espn.com`). Ela é gratuita e não precisa de chave, mas não é um serviço oficial com garantia: a ESPN pode mudar ou limitar o acesso. Se o site crescer muito, vale trocar por uma API paga (ex.: API-Football).
+
+## Notícias
+
+A aba **Notícias** mostra as últimas notícias e vídeos da ESPN Brasil, em português, separadas por campeonato (mesma API, sem chave). Ao tocar, a matéria abre no site da ESPN.
+A página inicial também mostra as 5 últimas. Para escolher quais campeonatos entram em "Todas as notícias", edite `newsLeagues` em `js/config.js`.
 
 ## Adicionar ou remover campeonatos
 

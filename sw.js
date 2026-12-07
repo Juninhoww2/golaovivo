@@ -1,6 +1,6 @@
 /* GolAoVivo — service worker (app instalável + avisos de gol). Por Ryota O.
    Ao mudar arquivos do site, aumente a versão abaixo. */
-const VERSION = "gav-v2";
+const VERSION = "gav-v3";
 const SHELL = ["./", "index.html", "css/style.css", "js/config.js", "js/app.js", "icon.svg", "img/icon-192.png"];
 
 self.addEventListener("install", e => {

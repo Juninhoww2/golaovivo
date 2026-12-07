@@ -1,5 +1,5 @@
 /* GolAoVivo — placar ao vivo · por Ryota O.
-   Dados: API pública da ESPN (site.api.espn.com), sem chave. */
+   Dados: API pública da ESPN (site.api.espn.com), sem chave. Notícias: ESPN Brasil. */
 {
 const CFG = window.GAV_CONFIG;
 const API = "https://site.api.espn.com/apis/site/v2/sports/soccer";
@@ -396,22 +396,109 @@ async function loadTable(code) {
   }).join("");
 }
 
+/* ---------- notícias (ESPN Brasil, em português) ---------- */
+const NEWS_ALL = (CFG.newsLeagues || ["bra.1", "conmebol.libertadores", "uefa.champions", "eng.1", "esp.1"]).filter(c => LG[c]);
+const NEWS_TTL = 10 * 60e3, NEWS_PAGE = 12;
+S.news = {}; S.newsReq = {}; S.newsCode = null; S.newsList = []; S.newsShow = NEWS_PAGE;
+
+function parseNews(a, code) {
+  const url = a.links?.web?.href;
+  if (!url || !a.headline || a.premium) return null;
+  const im = (a.images || []).find(i => i.type === "header") || (a.images || [])[0];
+  let pic = im?.url || "";
+  if (pic.startsWith("https://a.espncdn.com/photo/")) pic = "https://a.espncdn.com/combiner/i?img=" + pic.slice(22) + "&w=640";  // versão menor da foto
+  const tags = (a.categories || []).filter(c => c.type === "team" || c.type === "athlete").map(c => c.description).join(" ");
+  return { id: a.id, title: a.headline, desc: a.description || "", url, img: pic, video: a.type === "Media", time: Date.parse(a.published) || 0, code, tags };
+}
+
+function fetchNews(code) {
+  const hit = S.news[code] || store.get("news_" + code, null);
+  if (hit && Date.now() - hit.t < NEWS_TTL) return Promise.resolve((S.news[code] = hit).items);
+  return S.newsReq[code] ||= getJSON(`${API}/${code}/news?lang=pt&region=br&limit=20`).then(d => {
+    const items = (d.articles || []).map(a => parseNews(a, code)).filter(Boolean);
+    S.news[code] = { t: Date.now(), items }; store.set("news_" + code, S.news[code]);
+    return items;
+  }).finally(() => delete S.newsReq[code]);
+}
+
+async function newsFor(code) {
+  if (code) return fetchNews(code);
+  const res = await Promise.allSettled(NEWS_ALL.map(fetchNews));
+  if (res.every(r => r.status === "rejected")) throw new Error("news");
+  const seen = new Set(), out = [];
+  res.forEach(r => r.status === "fulfilled" && r.value.forEach(n => { if (!seen.has(n.id)) { seen.add(n.id); out.push(n); } }));
+  return out.sort((a, b) => b.time - a.time);
+}
+
+const ago = t => {
+  const s = (Date.now() - t) / 1000;
+  if (s < 3600) return `há ${Math.max(1, Math.round(s / 60))} min`;
+  if (s < 86400) return `há ${Math.round(s / 3600)} h`;
+  if (s < 7 * 86400) return `há ${Math.round(s / 86400)} ${Math.round(s / 86400) === 1 ? "dia" : "dias"}`;
+  return new Date(t).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
+};
+const newsMeta = n => esc([LG[n.code]?.name, ago(n.time)].filter(Boolean).join(" · "));
+
+async function loadNews(code) {
+  S.newsCode = code; S.newsShow = NEWS_PAGE;
+  const name = code ? LG[code].name : "";
+  $("#nwSel").value = code;
+  $("#nwTitle").textContent = code ? "Notícias: " + name : "Notícias de futebol";
+  document.title = (code ? `Notícias ${name}` : "Notícias de futebol") + " — GolAoVivo";
+  $("#nwBody").innerHTML = '<div class="nw-grid">' + '<div class="skel nw-sk"></div>'.repeat(6) + "</div>";
+  let list;
+  try { list = await newsFor(code); }
+  catch { if (S.newsCode === code) { S.newsCode = null; $("#nwBody").innerHTML = '<div class="empty"><b>Não foi possível carregar as notícias</b>Tente novamente em instantes.</div>'; } return; }
+  if (S.newsCode !== code) return;
+  S.newsList = list; renderNews();
+}
+
+function renderNews() {
+  const q = norm(S.q);
+  const list = S.newsList.filter(n => !q || norm(n.title + " " + n.desc + " " + n.tags).includes(q));
+  if (!list.length) {
+    $("#nwBody").innerHTML = q ? '<div class="empty"><b>Nenhuma notícia encontrada</b>Tente outro nome de time.</div>'
+      : '<div class="empty"><b>Sem notícias deste campeonato agora</b><a href="#noticias">Ver todas as notícias</a></div>';
+    return;
+  }
+  const shown = list.slice(0, S.newsShow);
+  $("#nwBody").innerHTML = `<div class="nw-grid">${shown.map((n, i) => `<a class="nw${i === 0 ? " big" : ""}" href="${esc(n.url)}" target="_blank" rel="noopener">
+      <div class="ph">${n.img ? `<img src="${esc(n.img)}" alt="" loading="lazy" onerror="this.remove()">` : ""}${n.video ? '<span class="vid">▶ Vídeo</span>' : ""}</div>
+      <div class="tx"><small>${newsMeta(n)}</small><b>${esc(n.title)}</b>${n.desc ? `<p>${esc(n.desc)}</p>` : ""}</div></a>`).join("")}</div>`
+    + (list.length > shown.length ? '<button class="more" data-more>Mais notícias</button>' : "")
+    + '<p class="nw-src">Notícias, vídeos e imagens: ESPN Brasil. A matéria abre no site da ESPN.</p>';
+}
+
+async function loadNewsMini() {
+  let list;
+  try { list = await newsFor(PAGE_LG || ""); } catch { return; }
+  if (!list.length) return;
+  $("#newsMiniList").innerHTML = list.slice(0, 5).map(n => `<a class="nwm" href="${esc(n.url)}" target="_blank" rel="noopener">
+      ${n.img ? `<img src="${esc(n.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '<img alt="" style="visibility:hidden">'}
+      <div><b>${esc(n.title)}</b><small>${n.video ? "▶ Vídeo · " : ""}${newsMeta(n)}</small></div></a>`).join("");
+  $("#newsMini .all").setAttribute("href", "#noticias" + (PAGE_LG ? "/" + PAGE_LG : ""));
+  $("#newsMini").hidden = false;
+}
+
 /* ---------- rotas ---------- */
+const VIEWS = ["jogos", "tabela", "noticias"];
+const curView = () => VIEWS.find(v => !$("#v-" + v).hidden);
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
   const [v, a, b] = h.split("/");
   if (v === "jogo" && a && b) {
-    if ($("#v-jogos").hidden && $("#v-tabela").hidden) setView("jogos");
+    if (!curView()) setView("jogos");
     if (!S.openMatch || S.openMatch.id !== b) openMatch(a, b);
     return;
   }
   closeMatch();
   S.base = location.hash;
   if (v === "tabela") { setView("tabela"); loadTable(LG[a] ? a : (PAGE_LG || "bra.1")); }
+  else if (v === "noticias") { setView("noticias"); const c = LG[a] ? a : ""; if (c !== S.newsCode) loadNews(c); else { document.title = (c ? `Notícias ${LG[c].name}` : "Notícias de futebol") + " — GolAoVivo"; renderNews(); } }
   else { setView("jogos"); document.title = BASE_TITLE; }
 }
 function setView(v) {
-  $("#v-jogos").hidden = v !== "jogos"; $("#v-tabela").hidden = v !== "tabela";
+  VIEWS.forEach(x => $("#v-" + x).hidden = v !== x);
   document.querySelectorAll("[data-nav]").forEach(a => a.classList.toggle("on", a.dataset.nav === v));
 }
 
@@ -443,7 +530,10 @@ document.addEventListener("click", e => {
   const row = t.closest(".m[data-id]"); if (row) { location.hash = `jogo/${row.dataset.code}/${row.dataset.id}`; return; }
   const day = t.closest("[data-day]"); if (day) { S.day = +day.dataset.day; S.goals = null; renderDays(); clearInterval(S.timer); loadDay(); return; }
   const f = t.closest("[data-f]"); if (f) { S.filter = f.dataset.f; document.querySelectorAll("[data-f]").forEach(b => b.classList.toggle("on", b === f)); render(); return; }
-  const lg = t.closest("[data-lg]"); if (lg) { S.league = lg.dataset.lg || null; if (!$("#v-jogos").hidden) render(); else location.hash = ""; window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+  const lg = t.closest("[data-lg]"); if (lg) { S.league = lg.dataset.lg || null; const v = curView();
+    if (v === "jogos") render(); else if (v === "noticias") { location.hash = "noticias" + (S.league ? "/" + S.league : ""); renderLeagues(); } else location.hash = "";
+    window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+  if (t.closest("[data-more]")) { S.newsShow += NEWS_PAGE; renderNews(); return; }
   const tab = t.closest("[data-tab]"); if (tab) { showTab(tab.dataset.tab); return; }
   if (t.closest("[data-close]")) { location.hash = S.base || ""; if (!S.base) closeMatch(); return; }
   if (t.closest(".retry")) loadDay();
@@ -455,17 +545,20 @@ document.addEventListener("keydown", e => {
   if (e.key === "Escape" && S.openMatch) { location.hash = S.base || ""; if (!S.base) closeMatch(); }
   if (e.key === "Enter" && e.target.matches(".m[data-id]")) e.target.click();
 });
-$("#q").addEventListener("input", e => { S.q = e.target.value; if ($("#v-jogos").hidden) location.hash = ""; render(); });
+$("#q").addEventListener("input", e => { S.q = e.target.value; if (curView() === "noticias") { S.newsShow = NEWS_PAGE; renderNews(); return; } if ($("#v-jogos").hidden) location.hash = ""; render(); });
 $("#tbSel").innerHTML = Object.values(LG).map(L => `<option value="${esc(L.code)}">${esc(L.name)}</option>`).join("");
 $("#tbSel").addEventListener("change", e => location.hash = "tabela/" + e.target.value);
+$("#nwSel").innerHTML = '<option value="">Todas as notícias</option>' + Object.values(LG).map(L => `<option value="${esc(L.code)}">${esc(L.name)}</option>`).join("");
+$("#nwSel").addEventListener("change", e => location.hash = "noticias" + (e.target.value ? "/" + e.target.value : ""));
 document.addEventListener("visibilitychange", () => { if (!document.hidden && S.day === 0) refreshLive(); });
 window.addEventListener("hashchange", route);
 
 const BASE_TITLE = document.title;
 document.querySelector('[data-nav="tabela"]').setAttribute("href", "#tabela/" + (PAGE_LG || "bra.1"));
+if (PAGE_LG) document.querySelector('[data-nav="noticias"]').setAttribute("href", "#noticias/" + PAGE_LG);
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); S.installEvt = e; $("#install").hidden = false; });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 paintAlert();
 $("#yr").textContent = new Date().getFullYear();
-renderDays(); initAds(); route(); loadDay();
+renderDays(); initAds(); route(); loadDay().finally(() => setTimeout(loadNewsMini, 300));
 }
