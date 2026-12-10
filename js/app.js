@@ -34,9 +34,15 @@ const IC = {
   ball: '<svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#fff" stroke="#111" stroke-width="1.5"/><path d="M12 7l4 3-1.5 4.5h-5L8 10z" fill="#111"/></svg>',
   yc: '<svg width="12" height="16" viewBox="0 0 12 16"><rect x="1" y="1" width="10" height="14" rx="1.5" fill="#f5c400"/></svg>',
   rc: '<svg width="12" height="16" viewBox="0 0 12 16"><rect x="1" y="1" width="10" height="14" rx="1.5" fill="#e12b2b"/></svg>',
-  sub: '<svg width="16" height="16" viewBox="0 0 24 24"><path d="M7 4v12M3 12l4 4 4-4" stroke="#1fa35b" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M17 20V8M13 12l4-4 4 4" stroke="#e12b2b" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>'
+  sub: '<svg width="16" height="16" viewBox="0 0 24 24"><path d="M7 4v12M3 12l4 4 4-4" stroke="#1fa35b" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M17 20V8M13 12l4-4 4 4" stroke="#e12b2b" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>',
+  moon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z"/></svg>',
+  sun: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>'
 };
-const img = (src, alt = "") => src ? `<img src="${esc(src)}" alt="${esc(alt)}" loading="lazy" onerror="this.style.visibility='hidden'">` : `<img alt="" style="visibility:hidden">`;
+// escudos e logos da ESPN têm versão para fundo escuro (pasta 500-dark); se faltar, volta para a normal
+const LOGO_RE = /(\/i\/(?:teamlogos|leaguelogos)\/soccer\/500)\//;
+const dk = (src, force) => src && (force || isDark()) ? src.replace(LOGO_RE, "$1-dark/") : src;
+const IMG_ERR = `if(this.src.includes('/500-dark/'))this.src=this.src.replace('/500-dark/','/500/');else this.style.visibility='hidden'`;
+const img = (src, alt = "", dark) => src ? `<img src="${esc(dk(src, dark))}" alt="${esc(alt)}" loading="lazy" onerror="${IMG_ERR}">` : `<img alt="" style="visibility:hidden">`;
 
 /* ---------- rede ---------- */
 async function getJSON(url) {
@@ -172,6 +178,7 @@ async function toggleAlert() {
 }
 
 /* ---------- desenhar lista ---------- */
+const ST_ORDER = { in: 0, pre: 1, post: 2 };
 function visible() {
   const q = norm(S.q); const out = [];
   for (const c of Object.keys(LG)) {
@@ -183,10 +190,12 @@ function visible() {
       if (S.filter === "prox") return m.state === "pre";
       if (S.filter === "fav") return S.favM.has(m.id) || S.favL.has(c);
       return true;
-    }).sort((a, b) => a.date - b.date);
+    }).sort((a, b) => (ST_ORDER[a.state] ?? 1) - (ST_ORDER[b.state] ?? 1) || a.date - b.date);  // ao vivo primeiro
     if (ev.length) out.push([c, ev]);
   }
-  return out.sort((a, b) => (S.favL.has(b[0]) - S.favL.has(a[0])) || LG[a[0]].order - LG[b[0]].order);
+  // ordem: campeonatos favoritos, depois os que têm jogo ao vivo, depois a ordem do config.js
+  const hasLive = c => (S.data[c] || []).some(m => m.state === "in");
+  return out.sort((a, b) => (S.favL.has(b[0]) - S.favL.has(a[0])) || (hasLive(b[0]) - hasLive(a[0])) || LG[a[0]].order - LG[b[0]].order);
 }
 
 function rowHTML(m) {
@@ -261,8 +270,13 @@ async function loadMatch(first) {
   catch { if (first) $("#mBody").innerHTML = '<p class="note">Não foi possível abrir este jogo.</p>'; return; }
   if (S.openMatch !== o) return;
   const tab = $("#mBody .tabs .on")?.dataset.tab || "resumo";
+  const tabsScroll = $("#mBody .tabs")?.scrollLeft || 0;
   $("#mBody").innerHTML = matchHTML(d, o.code);
+  if ($("#mBody .tabs")) $("#mBody .tabs").scrollLeft = tabsScroll;
   showTab(tab);
+  // título da aba do navegador com o placar (ajuda quem deixa o jogo aberto em outra aba)
+  const cs = d.header?.competitions?.[0]; const ht = cs?.competitors?.find(c => c.homeAway === "home"), at = cs?.competitors?.find(c => c.homeAway === "away");
+  if (ht && at) document.title = (cs.status?.type?.state === "pre" ? `${ht.team?.displayName} x ${at.team?.displayName}` : `${ht.team?.displayName} ${ht.score}-${at.score} ${at.team?.displayName}`) + " — GolAoVivo";
   clearTimeout(S.mTimer);
   if (d.header?.competitions?.[0]?.status?.type?.state === "in") S.mTimer = setTimeout(loadMatch, (CFG.refreshLive || 30) * 1000);
 }
@@ -289,23 +303,63 @@ function matchHTML(d, code) {
   let sc = ""; for (let i = 0; i < rows; i++) sc += `<div>${gh[i] || ""}</div><div>${ga[i] || ""}</div>`;
   const L = LG[code] || {};
   return `<header class="board">
-      <div class="lgn">${img(L.logo)}${esc(L.name || "")}</div>
+      <div class="lgn">${img(L.logo, "", true)}${esc(L.name || "")}</div>
       <div class="teams">
-        <div class="tm">${img(logo(H))}<span id="mTitle">${esc(H.team?.displayName)}</span></div>
+        <div class="tm">${img(logo(H), "", true)}<span id="mTitle">${esc(H.team?.displayName)}</span></div>
         <div><div class="big">${pre ? esc(hm(m.date)) : `${esc(H.score)}-${esc(A.score)}`}</div>
           <div class="stt${st.state === "in" ? " live" : ""}">${pre ? esc(dt) : esc(st.state === "post" ? "Encerrado" + (lab !== "Fim" ? " · " + lab.replace("Fim ", "") : "") : lab)}</div>${pen}</div>
-        <div class="tm">${img(logo(A))}<span>${esc(A.team?.displayName)}</span></div>
+        <div class="tm">${img(logo(A), "", true)}<span>${esc(A.team?.displayName)}</span></div>
       </div>
       ${sc ? `<div class="scorers">${sc}</div>` : ""}
       ${info ? `<div class="info">${info}</div>` : ""}
     </header>
     ${shareHTML(H, A, code, comp, pre)}
-    <nav class="tabs" role="tablist">
-      <button data-tab="resumo" class="on">Resumo</button><button data-tab="stats">Estatísticas</button><button data-tab="escal">Escalações</button>
+    <nav class="tabs scroll" role="tablist">
+      <button data-tab="resumo" class="on">Resumo</button><button data-tab="stats">Estatísticas</button><button data-tab="escal">Escalações</button><button data-tab="forma">Forma</button><button data-tab="tab">Tabela</button>
     </nav>
     <div class="pane" data-p="resumo">${timelineHTML(ke, H.team?.id, st.state)}</div>
     <div class="pane" data-p="stats" hidden>${statsHTML(d.boxscore?.teams || [], H.team?.id)}</div>
-    <div class="pane" data-p="escal" hidden>${lineupHTML(d.rosters || [])}</div>`;
+    <div class="pane" data-p="escal" hidden>${lineupHTML(d.rosters || [])}</div>
+    <div class="pane" data-p="forma" hidden>${formHTML(d.lastFiveGames || [], H.team?.id)}</div>
+    <div class="pane" data-p="tab" hidden>${miniTableHTML(d.standings, [H.team?.id, A.team?.id], code)}</div>`;
+}
+
+/* últimos 5 jogos de cada time */
+const RES = { W: ["V", "w"], D: ["E", "d"], L: ["D", "l"] };
+function formHTML(list, homeId) {
+  const teams = [...list].sort((a, b) => (b.team?.id === homeId) - (a.team?.id === homeId));
+  if (!teams.some(t => t.events?.length)) return '<p class="note">Os últimos jogos dos times não estão disponíveis para esta partida.</p>';
+  return teams.map(t => {
+    const id = t.team?.id;
+    const evs = [...(t.events || [])].sort((a, b) => Date.parse(b.gameDate) - Date.parse(a.gameDate));
+    const badge = r => { const [l, c] = RES[r] || ["–", ""]; return `<i class="res ${c}">${l}</i>`; };
+    const rows = evs.map(e => {
+      const home = e.homeTeamId === id;
+      const gf = home ? e.homeTeamScore : e.awayTeamScore, ga = home ? e.awayTeamScore : e.homeTeamScore;
+      const dt = new Date(e.gameDate);
+      return `<li>${badge(e.gameResult)}<span class="dt">${pad(dt.getDate())}/${pad(dt.getMonth() + 1)}</span>
+        <span class="op">${img(e.opponentLogo || e.opponent?.logo)}<span><b>${home ? "x" : "@"}</b> ${esc(e.opponent?.displayName || "")}<small>${esc(e.leagueAbbreviation || e.leagueName || "")}</small></span></span>
+        <span class="gs">${esc(gf)}-${esc(ga)}</span></li>`;
+    }).join("");
+    return `<section class="form"><h3>${img(t.team?.logo || t.team?.logos?.[0]?.href)}<span>${esc(t.team?.displayName || "")}</span><span class="badges" title="Mais recente à esquerda">${evs.map(e => badge(e.gameResult)).join("")}</span></h3><ol>${rows}</ol></section>`;
+  }).join("") + '<p class="hint">V = vitória · E = empate · D = derrota · @ = jogou fora de casa</p>';
+}
+
+/* tabela do campeonato com os dois times destacados */
+function miniTableHTML(st, ids, code) {
+  const groups = (st?.groups || []).filter(g => g.standings?.entries?.length);
+  const mine = groups.filter(g => g.standings.entries.some(e => ids.includes(e.id)));
+  const show = mine.length ? mine : groups;
+  if (!show.length) return '<p class="note">Este jogo não tem tabela de classificação (mata-mata ou amistoso).</p>';
+  const stat = (e, n) => e.stats?.find(s => s.name === n)?.displayValue ?? "";
+  const full = LG[code] ? `<a class="more" href="#tabela/${esc(code)}">Ver tabela completa</a>` : "";
+  return show.map(g => {
+    const ents = [...g.standings.entries].sort((a, b) => (+stat(a, "rank") || 99) - (+stat(b, "rank") || 99));
+    const rows = ents.map((e, i) => `<tr class="${ids.includes(e.id) ? "me" : ""}"><td><span class="pos">${esc(stat(e, "rank") || i + 1)}</span></td>
+      <td><span class="tn">${img(e.logo?.[0]?.href)}<span>${esc(e.team)}</span></span></td>
+      <td>${esc(stat(e, "gamesPlayed"))}</td><td>${esc(stat(e, "pointDifferential"))}</td><td class="pts">${esc(stat(e, "points"))}</td></tr>`).join("");
+    return `${show.length > 1 && g.header ? `<h3 class="grp-h">${esc(g.header)}</h3>` : ""}<table class="tbl mini"><thead><tr><th>#</th><th>Time</th><th title="Jogos">J</th><th title="Saldo de gols">SG</th><th title="Pontos">Pts</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }).join("") + full;
 }
 
 function shareHTML(H, A, code, comp, pre) {
@@ -362,6 +416,7 @@ function lineupHTML(rs) {
 }
 function showTab(t) {
   document.querySelectorAll("#mBody .tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
+  const nav = $("#mBody .tabs"); if (nav) nav.style.maskImage = nav.style.webkitMaskImage = nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 4 ? "none" : "";
   document.querySelectorAll("#mBody .pane").forEach(p => p.hidden = p.dataset.p !== t);
 }
 
@@ -522,6 +577,24 @@ function initAds() {
   });
 }
 
+/* ---------- tema claro / escuro ---------- */
+const darkMQ = matchMedia("(prefers-color-scheme: dark)");
+const isDark = () => { const t = store.get("theme", ""); return t ? t === "dark" : darkMQ.matches; };
+function applyTheme() {
+  document.documentElement.style.colorScheme = store.get("theme", "") || "";
+  const dark = isDark(), b = $("#theme");
+  b.innerHTML = dark ? IC.sun : IC.moon;
+  b.setAttribute("aria-label", dark ? "Usar tema claro" : "Usar tema escuro");
+  b.title = dark ? "Tema claro" : "Tema escuro";
+}
+// redesenha o que tem escudo para trocar pela versão clara/escura
+function rerenderLogos() {
+  if (S.loaded) render();
+  if (S.openMatch) loadMatch();
+  if (curView() === "tabela") loadTable($("#tbSel").value);
+}
+darkMQ.addEventListener?.("change", () => { applyTheme(); rerenderLogos(); });
+
 /* ---------- eventos ---------- */
 document.addEventListener("click", e => {
   const t = e.target;
@@ -539,6 +612,7 @@ document.addEventListener("click", e => {
   if (t.closest(".retry")) loadDay();
   const cp = t.closest(".copy"); if (cp) { navigator.clipboard?.writeText(cp.dataset.url).then(() => toast("Link copiado"), () => toast("Não deu para copiar")); return; }
   if (t.closest("#alertBtn")) { toggleAlert(); return; }
+  if (t.closest("#theme")) { store.set("theme", isDark() ? "light" : "dark"); applyTheme(); rerenderLogos(); return; }
   if (t.closest("#install") && S.installEvt) { S.installEvt.prompt(); S.installEvt.userChoice.finally(() => { S.installEvt = null; $("#install").hidden = true; }); return; }
 });
 document.addEventListener("keydown", e => {
@@ -550,6 +624,7 @@ $("#tbSel").innerHTML = Object.values(LG).map(L => `<option value="${esc(L.code)
 $("#tbSel").addEventListener("change", e => location.hash = "tabela/" + e.target.value);
 $("#nwSel").innerHTML = '<option value="">Todas as notícias</option>' + Object.values(LG).map(L => `<option value="${esc(L.code)}">${esc(L.name)}</option>`).join("");
 $("#nwSel").addEventListener("change", e => location.hash = "noticias" + (e.target.value ? "/" + e.target.value : ""));
+document.addEventListener("scroll", e => { if (e.target.matches?.("#mBody .tabs")) showTab($("#mBody .tabs .on")?.dataset.tab || "resumo"); }, true);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && S.day === 0) refreshLive(); });
 window.addEventListener("hashchange", route);
 
@@ -558,7 +633,7 @@ document.querySelector('[data-nav="tabela"]').setAttribute("href", "#tabela/" + 
 if (PAGE_LG) document.querySelector('[data-nav="noticias"]').setAttribute("href", "#noticias/" + PAGE_LG);
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); S.installEvt = e; $("#install").hidden = false; });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
-paintAlert();
+paintAlert(); applyTheme();
 $("#yr").textContent = new Date().getFullYear();
 renderDays(); initAds(); route(); loadDay().finally(() => setTimeout(loadNewsMini, 300));
 }

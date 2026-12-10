@@ -26,6 +26,7 @@
 <link rel="preconnect" href="https://site.api.espn.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
+<script>try{var t=JSON.parse(localStorage.getItem("gav_theme"));if(t)document.documentElement.style.colorScheme=t}catch(e){}</script>
 <!-- Google AdSense: não cole o script aqui. Coloque seu ID "ca-pub-..." em js/config.js e o site carrega sozinho. -->
 </head>
 <body data-league="bra.2">
@@ -46,6 +47,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       <input id="q" type="search" placeholder="Buscar time" autocomplete="off">
     </label>
+    <button id="theme" class="theme" aria-label="Mudar tema"></button>
     <button id="install" class="install" hidden>Instalar app</button>
   </div>
 </header>
@@ -63,7 +65,7 @@
       <h1 class="h1">Brasileirão Série B ao vivo</h1>
       <div class="days scroll" id="days" role="tablist" aria-label="Escolher dia"></div>
       <div class="bar">
-        <div class="filters" role="tablist" aria-label="Filtrar jogos">
+        <div class="filters scroll" role="tablist" aria-label="Filtrar jogos">
           <button data-f="todos" class="on">Todos</button>
           <button data-f="vivo">Ao vivo <i id="liveCount"></i></button>
           <button data-f="fim">Encerrados</button>
@@ -118,6 +120,7 @@
     <div class="tip">
       <h3>Dica</h3>
       <p>Toque na estrela de um jogo ou campeonato para acompanhar em <b>Favoritos</b>. Quando sair gol, a linha do jogo pisca.</p>
+      <p>Abra um jogo e veja a <b>Forma</b> dos times (últimos 5 jogos) e a <b>Tabela</b> com os dois destacados.</p>
     </div>
   </aside>
 </div>

@@ -59,6 +59,15 @@ Os placares vêm da API pública da ESPN (`site.api.espn.com`). Ela é gratuita 
 A aba **Notícias** mostra as últimas notícias e vídeos da ESPN Brasil, em português, separadas por campeonato (mesma API, sem chave). Ao tocar, a matéria abre no site da ESPN.
 A página inicial também mostra as 5 últimas. Para escolher quais campeonatos entram em "Todas as notícias", edite `newsLeagues` em `js/config.js`.
 
+## Painel do jogo
+
+Ao tocar num jogo abre o painel com as abas **Resumo**, **Estatísticas**, **Escalações**, **Forma** (últimos 5 jogos de cada time, com V/E/D) e **Tabela** (classificação com os dois times destacados).
+Na lista, os jogos ao vivo aparecem primeiro dentro de cada campeonato, e os campeonatos com jogo ao vivo sobem para o topo (depois dos favoritos).
+
+## Tema claro e escuro
+
+O site segue o tema do celular/computador. O botão de lua/sol no topo troca na hora, e a escolha fica salva. No tema escuro os escudos usam a versão para fundo escuro da ESPN.
+
 ## Adicionar ou remover campeonatos
 
 Em `js/config.js`, edite a lista `leagues`. Cada linha é `["código-espn", "Nome", "País"]`.

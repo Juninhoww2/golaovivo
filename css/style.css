@@ -61,7 +61,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .leagues .n{flex:1;line-height:1.25}
 .leagues .lc{font:700 12px/1 Inter;color:#fff;background:var(--live);border-radius:10px;padding:3px 6px}
 .tip{margin-top:14px;background:var(--card);border-radius:12px;padding:14px 16px;border:1px solid var(--line)}
-.tip h3{margin:0 0 4px;font-size:14px}.tip p{margin:0;color:var(--mut);font-size:13px}
+.tip h3{margin:0 0 4px;font-size:14px}.tip p{margin:0;color:var(--mut);font-size:13px}.tip p+p{margin-top:8px}
 
 /* ---------- dias e filtros ---------- */
 .days{display:flex;gap:6px;padding-bottom:4px}
@@ -260,6 +260,41 @@ button{font:inherit;color:inherit;cursor:pointer}
   .nw:not(.big) .vid{left:4px;bottom:4px;font-size:11px;padding:2px 6px}
   .nwm img{width:88px}
 }
+
+/* ---------- v3: tema, abas com rolagem, forma, mini-tabela ---------- */
+.theme{flex:none;display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:10px;background:rgba(255,255,255,.1);color:#e8f2ec}
+.theme:hover{background:rgba(255,255,255,.18)}
+.theme svg{width:20px;height:20px}
+.filters.scroll{flex-wrap:nowrap}
+.filters button{flex:none;white-space:nowrap}
+.tabs button{flex:1 0 auto;padding-inline:14px;white-space:nowrap}
+@media(max-width:520px){
+  .tabs button{padding-inline:10px;font-size:14px}
+  .tabs{-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+}
+.form{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:12px;overflow:hidden}
+.form h3{display:flex;align-items:center;gap:8px;margin:0;padding:10px 12px;font-size:14px;background:var(--card2);border-bottom:1px solid var(--line)}
+.form h3 img{width:22px;height:22px;object-fit:contain}
+.form h3>span:nth-of-type(1){flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.form .badges{display:flex;gap:3px;flex:none}
+.form ol{list-style:none;margin:0;padding:0}
+.form li{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line);font-size:13px}
+.form li:first-child{border-top:0}
+.form .dt{color:var(--mut);font-variant-numeric:tabular-nums;flex:none;width:38px}
+.form .op{flex:1;display:flex;align-items:center;gap:8px;line-height:1.25;overflow:hidden}
+.form .op>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.form .op b{color:var(--mut);font-weight:600}
+.form .op small{display:block;color:var(--mut);font-size:11px;overflow:hidden;text-overflow:ellipsis}
+.form .op img{width:20px;height:20px;object-fit:contain;flex:none}
+.form .gs{font:700 17px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;flex:none}
+.res{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;font:700 12px/1 Inter,sans-serif;font-style:normal;color:#fff;background:var(--mut);flex:none}
+.res.w{background:#1fa35b}.res.d{background:#e0a100}.res.l{background:#e12b2b}
+.hint{color:var(--mut);font-size:12px;text-align:center;margin:4px 0 0}
+.tbl.mini{background:var(--card);border:1px solid var(--line);border-radius:12px;border-collapse:separate;border-spacing:0;overflow:hidden}
+.tbl.mini tr.me td{background:var(--goal);font-weight:700}
+.tbl.mini tr.me .pos{background:var(--hi);color:var(--bg)}
+.grp-h{font-size:14px;margin:12px 0 6px}
+a.more{text-align:center;text-decoration:none;width:max-content}
 
 /* ---------- responsivo ---------- */
 @media(max-width:1100px){.wrap{grid-template-columns:210px minmax(0,1fr)}.rail{display:none}}
