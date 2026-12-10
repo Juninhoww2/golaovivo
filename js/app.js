@@ -269,6 +269,8 @@ async function loadMatch(first) {
   try { d = await getJSON(`${API}/${o.code}/summary?event=${o.id}`); }
   catch { if (first) $("#mBody").innerHTML = '<p class="note">Não foi possível abrir este jogo.</p>'; return; }
   if (S.openMatch !== o) return;
+  // não redesenhar enquanto um vídeo está tocando (senão o vídeo para a cada atualização do placar)
+  if (!first && $("#mBody .vplay")) { clearTimeout(S.mTimer); S.mTimer = setTimeout(loadMatch, (CFG.refreshLive || 30) * 1000); return; }
   const tab = $("#mBody .tabs .on")?.dataset.tab || "resumo";
   const tabsScroll = $("#mBody .tabs")?.scrollLeft || 0;
   $("#mBody").innerHTML = matchHTML(d, o.code);
@@ -302,6 +304,7 @@ function matchHTML(d, code) {
   const gh = goals(H.team?.id), ga = goals(A.team?.id); const rows = Math.max(gh.length, ga.length);
   let sc = ""; for (let i = 0; i < rows; i++) sc += `<div>${gh[i] || ""}</div><div>${ga[i] || ""}</div>`;
   const L = LG[code] || {};
+  const vctx = { H: H.team?.shortDisplayName || H.team?.displayName || "", A: A.team?.shortDisplayName || A.team?.displayName || "", year: m.date.getFullYear(), vids: (d.videos || []).filter(videoOK) };
   return `<header class="board">
       <div class="lgn">${img(L.logo, "", true)}${esc(L.name || "")}</div>
       <div class="teams">
@@ -315,9 +318,10 @@ function matchHTML(d, code) {
     </header>
     ${shareHTML(H, A, code, comp, pre)}
     <nav class="tabs scroll" role="tablist">
-      <button data-tab="resumo" class="on">Resumo</button><button data-tab="stats">Estatísticas</button><button data-tab="escal">Escalações</button><button data-tab="forma">Forma</button><button data-tab="tab">Tabela</button>
+      <button data-tab="resumo" class="on">Resumo</button>${pre ? "" : '<button data-tab="videos">Vídeos</button>'}<button data-tab="stats">Estatísticas</button><button data-tab="escal">Escalações</button><button data-tab="forma">Forma</button><button data-tab="tab">Tabela</button>
     </nav>
-    <div class="pane" data-p="resumo">${timelineHTML(ke, H.team?.id, st.state)}</div>
+    <div class="pane" data-p="resumo">${timelineHTML(ke, H.team?.id, st.state, vctx)}</div>
+    ${pre ? "" : `<div class="pane" data-p="videos" hidden>${videosHTML(vctx)}</div>`}
     <div class="pane" data-p="stats" hidden>${statsHTML(d.boxscore?.teams || [], H.team?.id)}</div>
     <div class="pane" data-p="escal" hidden>${lineupHTML(d.rosters || [])}</div>
     <div class="pane" data-p="forma" hidden>${formHTML(d.lastFiveGames || [], H.team?.id)}</div>
@@ -370,23 +374,69 @@ function shareHTML(H, A, code, comp, pre) {
     <button class="copy" data-url="${esc(url)}"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>Copiar link</button></div>`;
 }
 
-function timelineHTML(ke, homeId, state) {
+/* ---------- vídeos ----------
+   ESPN: só os clipes liberados para o Brasil, no player oficial de incorporação da ESPN (ele mesmo aplica as regras de região).
+   YouTube: link de busca do lance/melhores momentos — funciona para qualquer campeonato. */
+const VIEW_COUNTRY = "BR";
+function videoOK(v) {
+  if (!v?.id) return false;
+  const g = v.geoRestrictions; if (!g?.countries?.length) return true;
+  const has = g.countries.includes(VIEW_COUNTRY);
+  return g.type === "blacklist" ? !has : has;
+}
+const ytSearch = q => "https://www.youtube.com/results?search_query=" + encodeURIComponent(q);
+const espnEmbed = id => `https://www.espn.com/core/video/iframe/_/id/${encodeURIComponent(id)}/endcard/false`;
+const fold = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const mmss = s => s ? `${Math.floor(s / 60)}:${pad(s % 60)}` : "";
+const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13l11-6.5z"/></svg>';
+// clipe da ESPN com o nome do jogador no título (ex.: "Julian Malatini receives a red card")
+function clipFor(name, vctx) {
+  const last = fold(name).split(/\s+/).filter(w => w.length > 2).pop();
+  return last ? vctx.vids.find(v => fold(v.headline).includes(last)) : null;
+}
+function videosHTML(vctx) {
+  const cards = vctx.vids.map(v => `<button class="vcard" data-vid="${esc(v.id)}" aria-label="Assistir: ${esc(v.headline || "vídeo")}">
+      <span class="vth">${v.thumbnail ? `<img src="${esc(v.thumbnail)}" alt="" loading="lazy" onerror="this.remove()">` : ""}<i class="play">${PLAY}</i>${v.duration ? `<em>${mmss(v.duration)}</em>` : ""}</span>
+      <span class="vt">${esc(v.headline || "Vídeo")}</span></button>`).join("");
+  const yt = `<a class="yt" href="${esc(ytSearch(`${vctx.H} x ${vctx.A} melhores momentos ${vctx.year}`))}" target="_blank" rel="noopener">${PLAY}Ver os gols no YouTube</a>`;
+  return (cards ? `<div class="vids">${cards}</div>` : '<p class="note">Não há vídeos da ESPN liberados no Brasil para este jogo.</p>')
+    + yt + '<p class="hint">Nos gols da aba Resumo, toque em ▶ para ver o vídeo do lance.</p>';
+}
+function playVideo(id) {
+  const card = $(`#mBody .vcard[data-vid="${CSS.escape(id)}"]`);
+  if (!card) return false;
+  const box = document.createElement("div"); box.className = "vplay";
+  box.innerHTML = `<iframe src="${esc(espnEmbed(id))}" title="${esc(card.querySelector(".vt")?.textContent || "Vídeo")}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+    <div class="vt">${esc(card.querySelector(".vt")?.textContent || "")}</div>`;
+  card.replaceWith(box);
+  box.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  return true;
+}
+// botão ▶ ao lado do lance: clipe da ESPN se tiver, senão busca no YouTube
+function lanceBtn(name, kind, vctx) {
+  if (!vctx || !name) return "";
+  const clip = clipFor(name, vctx);
+  if (clip) return `<button class="vlink" data-vid="${esc(clip.id)}" aria-label="Ver vídeo do lance">${PLAY}</button>`;
+  return `<a class="vlink" href="${esc(ytSearch(`${name} ${kind} ${vctx.H} x ${vctx.A}`))}" target="_blank" rel="noopener" aria-label="Ver vídeo do lance no YouTube">${PLAY}</a>`;
+}
+
+function timelineHTML(ke, homeId, state, vctx) {
   const out = [];
   for (const k of ke) {
     const t = (k.type?.type || "") + " " + (k.type?.text || "");
     const min = esc(k.clock?.displayValue || "");
     if (/halftime/i.test(t)) { out.push('<div class="ev sep">Intervalo</div>'); continue; }
     if (/end-regular|full.?time|^end /i.test(t)) { out.push('<div class="ev sep">Fim do tempo regulamentar</div>'); continue; }
-    let ic, main, sub = "";
+    let ic, main, sub = "", vb = "";
     const p0 = k.participants?.[0]?.athlete?.displayName || "", p1 = k.participants?.[1]?.athlete?.displayName || "";
-    if (k.scoringPlay) { ic = IC.ball; main = p0 || "Gol"; sub = /own/i.test(t) ? "Gol contra" : /penalty/i.test(t) ? "Pênalti" : (p1 ? "Assist.: " + p1 : ""); }
-    else if (/red/i.test(t)) { ic = IC.rc; main = p0; sub = "Cartão vermelho"; }
+    if (k.scoringPlay) { ic = IC.ball; main = p0 || "Gol"; sub = /own/i.test(t) ? "Gol contra" : /penalty/i.test(t) ? "Pênalti" : (p1 ? "Assist.: " + p1 : ""); vb = lanceBtn(p0, /own/i.test(t) ? "gol contra" : "gol", vctx); }
+    else if (/red/i.test(t)) { ic = IC.rc; main = p0; sub = "Cartão vermelho"; vb = lanceBtn(p0, "expulsão", vctx); }
     else if (/yellow/i.test(t)) { ic = IC.yc; main = p0; }
     else if (/substitution/i.test(t)) { ic = IC.sub; main = p0; sub = p1 ? "Sai " + p1 : ""; }
     else continue;
     const body = `<span class="ic">${ic}</span>${esc(main)}${sub ? `<small>${esc(sub)}</small>` : ""}`;
     const home = k.team?.id === homeId;
-    out.push(`<div class="ev"><div class="h">${home ? body : ""}</div><div class="min">${min}</div><div>${home ? "" : body}</div></div>`);
+    out.push(`<div class="ev"><div class="h">${home ? body : ""}</div><div class="min">${min}${vb}</div><div>${home ? "" : body}</div></div>`);
   }
   return out.length ? out.join("") : `<p class="note">${state === "pre" ? "Os lances aparecem aqui quando o jogo começar." : "Nenhum lance importante até agora."}</p>`;
 }
@@ -610,6 +660,8 @@ document.addEventListener("click", e => {
   const tab = t.closest("[data-tab]"); if (tab) { showTab(tab.dataset.tab); return; }
   if (t.closest("[data-close]")) { location.hash = S.base || ""; if (!S.base) closeMatch(); return; }
   if (t.closest(".retry")) loadDay();
+  const vc = t.closest(".vcard"); if (vc) { playVideo(vc.dataset.vid); return; }
+  const vl = t.closest("button.vlink"); if (vl) { showTab("videos"); playVideo(vl.dataset.vid); return; }
   const cp = t.closest(".copy"); if (cp) { navigator.clipboard?.writeText(cp.dataset.url).then(() => toast("Link copiado"), () => toast("Não deu para copiar")); return; }
   if (t.closest("#alertBtn")) { toggleAlert(); return; }
   if (t.closest("#theme")) { store.set("theme", isDark() ? "light" : "dark"); applyTheme(); rerenderLogos(); return; }

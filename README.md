@@ -64,6 +64,13 @@ A página inicial também mostra as 5 últimas. Para escolher quais campeonatos 
 Ao tocar num jogo abre o painel com as abas **Resumo**, **Estatísticas**, **Escalações**, **Forma** (últimos 5 jogos de cada time, com V/E/D) e **Tabela** (classificação com os dois times destacados).
 Na lista, os jogos ao vivo aparecem primeiro dentro de cada campeonato, e os campeonatos com jogo ao vivo sobem para o topo (depois dos favoritos).
 
+## Vídeos dos lances
+
+- Aba **Vídeos** (jogos ao vivo e encerrados): mostra os clipes oficiais da ESPN **liberados no Brasil** (o site lê `geoRestrictions` de cada vídeo e esconde os bloqueados; o país fica em `VIEW_COUNTRY` no `app.js`). O vídeo toca no player oficial de incorporação da ESPN (`espn.com/core/video/iframe/...`), sem baixar nem copiar o arquivo.
+- Na aba **Resumo**, cada gol e expulsão tem um ▶ vermelho: abre o clipe da ESPN quando existe um com o nome do jogador, senão abre a busca do lance no YouTube.
+- Botão **Ver os gols no YouTube** para qualquer campeonato (Brasileirão, Libertadores etc. não têm vídeo na ESPN).
+- Enquanto um vídeo toca, o painel não é redesenhado pela atualização automática do placar.
+
 ## Tema claro e escuro
 
 O site segue o tema do celular/computador. O botão de lua/sol no topo troca na hora, e a escolha fica salva. No tema escuro os escudos usam a versão para fundo escuro da ESPN.
